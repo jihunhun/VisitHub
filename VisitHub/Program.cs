@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using VisitHub.Components;
 using VisitHub.Infrastructure.Data;
+using VisitHub.Infrastructure.Data.BaseRepositoris;
+using VisitHub.Infrastructure.Data.UnitOfWork;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -9,11 +11,14 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-builder.Services.AddDbContext<AppDbContext>(options =>
+builder.Services.AddDbContextFactory<AppDbContext>(options =>
 {
-    options.UseSqlServer(
-        builder.Configuration.GetConnectionString("Default"));
+    options.UseSqlServer(builder.Configuration.GetConnectionString("Default"));
 });
+
+// Program.cs에 추가
+builder.Services.AddTransient(typeof(IBaseRepository<>), typeof(BaseRepository<>));
+builder.Services.AddTransient<IUnitOfWork, UnitOfWork>(); 
 
 var app = builder.Build();
 
