@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using VisitHub.Components;
+using VisitHub.Domains.Users;
 using VisitHub.Infrastructure.Data;
 using VisitHub.Infrastructure.Data.BaseRepositoris;
 using VisitHub.Infrastructure.Data.UnitOfWork;
@@ -17,8 +18,8 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
 });
 
 // Program.cs에 추가
-builder.Services.AddTransient(typeof(IBaseRepository<>), typeof(BaseRepository<>));
 builder.Services.AddTransient<IUnitOfWork, UnitOfWork>(); 
+builder.Services.AddTransient<IUserService, UserService>();
 
 var app = builder.Build();
 

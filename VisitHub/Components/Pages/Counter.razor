@@ -1,5 +1,8 @@
 ﻿@page "/counter"
+@using VisitHub.Domains.Users
+@using VisitHub.Infrastructure.Data.Entities
 @rendermode InteractiveServer
+@inject IUserService _users;
 
 <PageTitle>Counter</PageTitle>
 
@@ -9,12 +12,29 @@
 
 <button class="btn btn-primary" @onclick="IncrementCount">Click me</button>
 
+<input type="text" @bind="UserName" />
+<button class="btn btn-primary" @onclick="RegisterUserAsync">Test</button>
+
 @code {
     private int currentCount = 0;
+    private string UserName { get; set; } = string.Empty;
 
     private void IncrementCount()
     {
         currentCount++;
+    }
+
+    private async Task RegisterUserAsync()
+    {
+        User user = new User()
+        {
+            Name = UserName,
+            EmailVerified =  false,
+            GradeId =  1,
+            InsertDate =  DateTime.Now,
+        };
+        
+        await _users.RegisterUserAsync(user);
     }
 
 }

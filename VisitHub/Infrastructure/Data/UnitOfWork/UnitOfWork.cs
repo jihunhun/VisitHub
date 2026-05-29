@@ -5,6 +5,7 @@ namespace VisitHub.Infrastructure.Data.UnitOfWork;
 
 public class UnitOfWork : IUnitOfWork
 {
+    // 모든 리포지토리가 같은 _db 인스턴스를 공유
     private readonly AppDbContext _db;
     
     private IUserRepository? _userRepository;
