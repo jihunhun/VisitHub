@@ -1,0 +1,101 @@
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
+using System.Security.Claims;
+using VisitHub.Auth;
+using VisitHub.Components.Shared;
+using VisitHub.Models;
+using VisitHub.Services.Mock;
+
+namespace VisitHub.Components.Pages.Visit;
+
+/// <summary>
+/// 방문 신청 페이지 code-behind.
+/// DRAFT 임시저장과 신청 완료(PENDING/APPROVED) 두 가지 흐름을 처리한다.
+/// </summary>
+public partial class VisitApply
+{
+    [Inject] private IMockVisitService VisitService { get; set; } = default!;
+    [Inject] private AuthenticationStateProvider AuthProvider { get; set; } = default!;
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+
+    /// <summary>DRAFT 이어서 작성 시 기존 신청 ID (쿼리스트링으로 전달)</summary>
+    [Parameter]
+    [SupplyParameterFromQuery]
+    public int? ReserveId { get; set; }
+
+    private VisitApplyModel Model { get; set; } = new();
+    private List<VisitorTypeDto> VisitorTypes { get; set; } = new();
+    private bool IsLoading { get; set; }
+    private ToastNotification _toast = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // 방문자 유형 목록 로드
+        VisitorTypes = await VisitService.GetVisitorTypesAsync();
+
+        // DRAFT 이어서 작성: 기존 데이터 로드
+        if (ReserveId.HasValue)
+        {
+            var existing = await VisitService.GetVisitDetailAsync(ReserveId.Value);
+            if (existing != null && existing.StatusCode == "DRAFT")
+            {
+                Model.ReserveId = ReserveId;
+                Model.Purpose = existing.Purpose ?? string.Empty;
+                Model.VisitLocation = existing.VisitLocation ?? string.Empty;
+                Model.StartVisitDate = existing.StartVisitDate;
+                Model.EndVisitDate = existing.EndVisitDate;
+            }
+        }
+    }
+
+    /// <summary>방문자 행 추가</summary>
+    private void AddVisitor()
+    {
+        Model.Visitors.Add(new VisitorInputModel());
+    }
+
+    /// <summary>방문자 행 삭제 (최소 1명 유지)</summary>
+    private void RemoveVisitor(int index)
+    {
+        if (Model.Visitors.Count > 1)
+            Model.Visitors.RemoveAt(index);
+    }
+
+    /// <summary>임시저장 버튼 처리</summary>
+    private async Task HandleSaveDraftAsync()
+    {
+        IsLoading = true;
+        var userId = await GetCurrentUserIdAsync();
+
+        if (Model.ReserveId.HasValue)
+            await VisitService.UpdateVisitAsync(Model.ReserveId.Value, Model, "DRAFT");
+        else
+            Model.ReserveId = await VisitService.CreateVisitAsync(Model, userId, "DRAFT");
+
+        IsLoading = false;
+        await _toast.ShowAsync("임시저장 되었습니다.", ToastType.Info);
+    }
+
+    /// <summary>신청 완료 폼 제출 처리</summary>
+    private async Task HandleSubmitAsync()
+    {
+        IsLoading = true;
+        var userId = await GetCurrentUserIdAsync();
+
+        if (Model.ReserveId.HasValue)
+            // "PENDING" 요청: MockVisitService가 결재라인 유무에 따라 PENDING/APPROVED 결정
+            await VisitService.UpdateVisitAsync(Model.ReserveId.Value, Model, "PENDING");
+        else
+            await VisitService.CreateVisitAsync(Model, userId, "PENDING");
+
+        Navigation.NavigateTo("/my/visits");
+    }
+
+    /// <summary>현재 로그인한 사용자 ID 조회</summary>
+    private async Task<int?> GetCurrentUserIdAsync()
+    {
+        var authState = await AuthProvider.GetAuthenticationStateAsync();
+        var idClaim = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return int.TryParse(idClaim, out var id) ? id : null;
+    }
+}

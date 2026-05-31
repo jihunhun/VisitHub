@@ -1,0 +1,15 @@
+@inject NavigationManager Navigation
+
+@* [Authorize] 페이지 접근 시 호출되는 리다이렉트 컴포넌트.
+   렌더링 중 NavigateTo 직접 호출은 Blazor에서 금지되어 있으므로,
+   OnInitialized 라이프사이클에서 리다이렉트를 처리한다. *@
+
+@code {
+    protected override void OnInitialized()
+    {
+        var returnUrl = new Uri(Navigation.Uri).PathAndQuery;
+        Navigation.NavigateTo(
+            $"/login?returnUrl={Uri.EscapeDataString(returnUrl)}",
+            replace: true);
+    }
+}

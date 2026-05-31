@@ -1,0 +1,48 @@
+@page "/admin/approvals"
+@attribute [Authorize(Roles = "ADMIN,SYSTEM_ADMIN")]
+
+<PageTitle>결재 대기함 - VisitHub</PageTitle>
+
+<ToastNotification @ref="_toast"/>
+
+@* 승인 확인 다이얼로그 *@
+<ConfirmDialog IsVisible="@ShowApproveDialog"
+               Title="결재 승인"
+               Message="이 방문 신청을 승인하시겠습니까?"
+               ConfirmText="승인"
+               OnConfirm="ConfirmApproveAsync"
+               OnCancel="() => ShowApproveDialog = false"/>
+
+@* 거절 다이얼로그 (사유 입력 필요) *@
+<ConfirmDialog IsVisible="@ShowRejectDialog"
+               Title="결재 거절"
+               Message="이 방문 신청을 거절하시겠습니까?"
+               IsDestructive="true"
+               IsReasonRequired="true"
+               ConfirmText="거절"
+               OnConfirm="ConfirmRejectAsync"
+               OnCancel="() => ShowRejectDialog = false"/>
+
+<div class="page-header">
+    <h1 class="page-title">결재 대기함</h1>
+    <p class="page-subtitle">내가 처리해야 하는 결재 대기 항목입니다.</p>
+</div>
+
+@* 대기 건수 배지 *@
+<div class="flex items-center gap-2 mb-5">
+    <span class="text-sm text-slate-500">대기 중인 결재</span>
+    <span class="@(PendingItems.Count > 0 ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-500") text-xs font-bold px-2.5 py-1 rounded-full">
+        @(PendingItems.Count)건
+    </span>
+</div>
+
+@* 결재 대기 테이블 *@
+<VisitListTable Items="@PagedItems.ToList()"
+                ShowApprovalActions="true"
+                OnApprove="OpenApproveDialog"
+                OnReject="OpenRejectDialog"/>
+
+<Pagination TotalCount="@PendingItems.Count"
+            PageSize="@PageSize"
+            CurrentPage="@CurrentPage"
+            OnPageChanged="p => CurrentPage = p"/>

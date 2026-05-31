@@ -1,0 +1,84 @@
+@page "/visit/guest/lookup"
+@layout PublicLayout
+
+<PageTitle>비회원 신청 조회 - VisitHub</PageTitle>
+
+<div class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl">
+
+        <div class="text-center mb-8">
+            <a href="/" class="inline-flex items-center gap-2 text-slate-500 hover:text-slate-700 text-sm mb-4 transition-colors">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                </svg>
+                홈으로
+            </a>
+            <h1 class="text-2xl font-bold text-slate-900">비회원 신청 조회</h1>
+            <p class="text-sm text-slate-500 mt-2">이메일 인증을 통해 신청 내역을 조회합니다.</p>
+        </div>
+
+        @if (!IsVerified)
+        {
+            @* 이메일 인증 단계 *@
+            <div class="card p-6">
+                <EmailVerificationBox PurposeCode="GUEST_ACCESS"
+                                      InitialEmail="@InitialEmail"
+                                      OnVerified="OnEmailVerified"/>
+            </div>
+        }
+        else
+        {
+            @* 신청 목록 표시 *@
+            <div>
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-base font-semibold text-slate-800">
+                        @GuestEmail 의 신청 내역
+                        <span class="ml-2 text-sm font-normal text-slate-500">(@(Visits.Count)건)</span>
+                    </h2>
+                    <a href="/visit/guest" class="btn btn-primary text-sm px-4 py-1.5">새 신청</a>
+                </div>
+
+                @if (!Visits.Any())
+                {
+                    <div class="card p-10 text-center text-slate-400">
+                        <p>해당 이메일로 신청된 내역이 없습니다.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="space-y-3">
+                        @foreach (var visit in Visits)
+                        {
+                            <div class="card p-5">
+                                <div class="flex items-start justify-between">
+                                    <div>
+                                        <div class="flex items-center gap-2 mb-1">
+                                            <span class="text-xs font-mono text-slate-400">#@visit.VisitReserveId</span>
+                                            <VisitStatusBadge StatusCode="@visit.StatusCode"/>
+                                        </div>
+                                        <p class="font-semibold text-slate-800">@(visit.Purpose ?? "-")</p>
+                                        <p class="text-sm text-slate-500 mt-1">@(visit.VisitLocation ?? "-")</p>
+                                        <p class="text-xs text-slate-400 mt-2">
+                                            방문기간: @visit.StartVisitDate.ToString("yyyy/MM/dd HH:mm") ~ @visit.EndVisitDate.ToString("MM/dd HH:mm")
+                                        </p>
+                                    </div>
+                                    <a href="/visits/@visit.VisitReserveId" class="btn btn-secondary text-xs px-3 py-1.5">
+                                        상세보기
+                                    </a>
+                                </div>
+
+                                @* 거절 사유 표시 *@
+                                @if (visit.StatusCode == "REJECTED" && !string.IsNullOrEmpty(visit.RejectReason))
+                                {
+                                    <div class="mt-3 p-3 bg-red-50 border border-red-100 rounded-lg text-xs text-red-700">
+                                        거절 사유: @visit.RejectReason
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>

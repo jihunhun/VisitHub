@@ -1,6 +1,30 @@
-﻿<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+﻿@* 라우터 설정.
+   DefaultLayout은 MainLayout(로그인 후 사이드바 레이아웃).
+   각 페이지에서 @layout 지시어로 별도 레이아웃을 지정할 수 있다. *@
+
+<Router AppAssembly="typeof(Program).Assembly">
     <Found Context="routeData">
-        <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)"/>
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+            <NotAuthorized>
+                @* [Authorize] 페이지 비로그인 접근 → RedirectToLogin 컴포넌트 사용.
+                   렌더링 중 직접 NavigateTo 호출 시 무한 루프가 발생하므로
+                   반드시 컴포넌트의 라이프사이클(OnInitialized)에서 처리해야 한다. *@
+                <RedirectToLogin/>
+            </NotAuthorized>
+        </AuthorizeRouteView>
         <FocusOnNavigate RouteData="routeData" Selector="h1"/>
     </Found>
+    <NotFound>
+        <PageTitle>404 - 페이지를 찾을 수 없습니다</PageTitle>
+        <LayoutView Layout="typeof(Layout.PublicLayout)">
+            <div class="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+                <div class="text-center max-w-md">
+                    <p class="text-8xl font-black text-slate-200 mb-4">404</p>
+                    <h1 class="text-2xl font-bold text-slate-900 mb-2">페이지를 찾을 수 없습니다</h1>
+                    <p class="text-slate-500 mb-8">요청하신 페이지가 존재하지 않거나 이동되었습니다.</p>
+                    <a href="/" class="btn btn-primary px-6 py-2.5">홈으로 이동</a>
+                </div>
+            </div>
+        </LayoutView>
+    </NotFound>
 </Router>

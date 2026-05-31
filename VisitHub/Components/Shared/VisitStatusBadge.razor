@@ -1,0 +1,34 @@
+@* 방문 신청 상태(StatusCode)를 색상 배지로 표시하는 순수 표현 컴포넌트.
+   상태 코드에 따라 CSS 클래스와 한국어 레이블을 자동으로 결정한다. *@
+
+<span class="status-badge @BadgeClass">@BadgeLabel</span>
+
+@code {
+    /// <summary>방문 신청 상태 코드 (DRAFT / PENDING / APPROVED / REJECTED / COMPLETED / CANCELLED)</summary>
+    [Parameter, EditorRequired]
+    public string StatusCode { get; set; } = string.Empty;
+
+    /// <summary>StatusCode에 따른 CSS 클래스</summary>
+    private string BadgeClass => StatusCode switch
+    {
+        "DRAFT"     => "status-draft",
+        "PENDING"   => "status-pending",
+        "APPROVED"  => "status-approved",
+        "REJECTED"  => "status-rejected",
+        "COMPLETED" => "status-completed",
+        "CANCELLED" => "status-cancelled",
+        _           => "status-draft"
+    };
+
+    /// <summary>StatusCode에 따른 한국어 레이블</summary>
+    private string BadgeLabel => StatusCode switch
+    {
+        "DRAFT"     => "임시저장",
+        "PENDING"   => "승인 대기",
+        "APPROVED"  => "승인 완료",
+        "REJECTED"  => "거절됨",
+        "COMPLETED" => "완료",
+        "CANCELLED" => "취소됨",
+        _           => StatusCode
+    };
+}

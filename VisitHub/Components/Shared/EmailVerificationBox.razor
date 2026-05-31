@@ -1,0 +1,83 @@
+
+@* 이메일 인증 컴포넌트.
+   이메일 입력 → 코드 발송 → 코드 확인 흐름을 캡슐화한다.
+   회원가입, ID찾기, 비밀번호 재설정, 내 정보 수정에서 재사용된다.
+   
+   Mock 단계에서는 실제 이메일을 발송하지 않고
+   콘솔에 코드를 출력하며 "123456"을 고정 코드로 사용한다. *@
+
+<div class="space-y-3">
+
+    @* 이메일 입력 + 코드 발송 버튼 *@
+    <div>
+        <label class="form-label">이메일 <span class="text-red-500">*</span></label>
+        <div class="flex gap-2">
+            <input type="email"
+                   @bind="Email"
+                   @bind:event="oninput"
+                   disabled="@IsVerified"
+                   placeholder="example@email.com"
+                   class="form-input flex-1" />
+            <button type="button"
+                    @onclick="SendCodeAsync"
+                    disabled="@(IsSending || IsVerified || string.IsNullOrWhiteSpace(Email))"
+                    class="btn btn-secondary whitespace-nowrap flex-shrink-0">
+                @if (IsSending)
+                {
+                    <span>발송 중...</span>
+                }
+                else if (CodeSent)
+                {
+                    <span>재발송</span>
+                }
+                else
+                {
+                    <span>인증코드 발송</span>
+                }
+            </button>
+        </div>
+    </div>
+
+    @* 코드 입력 영역 (코드 발송 후 표시) *@
+    @if (CodeSent && !IsVerified)
+    {
+        <div>
+            <label class="form-label">인증 코드</label>
+            <div class="flex gap-2">
+                <input type="text"
+                       @bind="InputCode"
+                       @bind:event="oninput"
+                       placeholder="6자리 코드 입력"
+                       maxlength="6"
+                       class="form-input flex-1 tracking-widest text-center text-lg font-mono" />
+                <button type="button"
+                        @onclick="VerifyCodeAsync"
+                        disabled="@(string.IsNullOrWhiteSpace(InputCode) || InputCode.Length < 6)"
+                        class="btn btn-primary whitespace-nowrap flex-shrink-0">
+                    확인
+                </button>
+            </div>
+            @* Mock 안내: 실제 발송 없이 고정 코드 사용 *@
+            <p class="text-xs text-blue-500 mt-1">
+                [Mock] 인증 코드: <strong>123456</strong> (실제 이메일 발송 없음)
+            </p>
+        </div>
+    }
+
+    @* 인증 성공 표시 *@
+    @if (IsVerified)
+    {
+        <div class="flex items-center gap-2 text-emerald-600 text-sm font-medium">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+            </svg>
+            <span>이메일 인증이 완료되었습니다.</span>
+        </div>
+    }
+
+    @* 에러 메시지 *@
+    @if (!string.IsNullOrEmpty(ErrorMessage))
+    {
+        <p class="text-xs text-red-500">@ErrorMessage</p>
+    }
+</div>

@@ -1,0 +1,140 @@
+@page "/system/users"
+@attribute [Authorize(Roles = "SYSTEM_ADMIN")]
+
+<PageTitle>유저 관리 - VisitHub</PageTitle>
+
+<ToastNotification @ref="_toast"/>
+
+@* 등급 변경 확인 다이얼로그 *@
+<ConfirmDialog IsVisible="@ShowGradeDialog"
+               Title="등급 변경"
+               Message="@GradeDialogMessage"
+               ConfirmText="변경"
+               OnConfirm="ConfirmGradeChangeAsync"
+               OnCancel="() => ShowGradeDialog = false"/>
+
+@* 비활성화 확인 다이얼로그 *@
+<ConfirmDialog IsVisible="@ShowToggleDialog"
+               Title="@(ToggleTargetUser?.IsActive == true ? "사용자 비활성화" : "사용자 활성화")"
+               Message="@(ToggleTargetUser?.IsActive == true ? $"{ToggleTargetUser?.Name}님을 비활성화하시겠습니까?" : $"{ToggleTargetUser?.Name}님을 활성화하시겠습니까?")"
+               IsDestructive="@(ToggleTargetUser?.IsActive == true)"
+               ConfirmText="@(ToggleTargetUser?.IsActive == true ? "비활성화" : "활성화")"
+               OnConfirm="ConfirmToggleAsync"
+               OnCancel="() => ShowToggleDialog = false"/>
+
+@* 비밀번호 초기화 다이얼로그 *@
+<ConfirmDialog IsVisible="@ShowResetPwDialog"
+               Title="비밀번호 초기화"
+               Message="@($"{ResetPwTargetUser?.Name}님의 비밀번호를 초기화하시겠습니까?")"
+               SubMessage="초기화 후 비밀번호는 1234로 설정됩니다."
+               ConfirmText="초기화"
+               OnConfirm="ConfirmResetPasswordAsync"
+               OnCancel="() => ShowResetPwDialog = false"/>
+
+<div class="page-header">
+    <h1 class="page-title">유저 관리</h1>
+    <p class="page-subtitle">전체 사용자 목록을 조회하고 관리합니다.</p>
+</div>
+
+@* 검색 필터 *@
+<div class="card p-4 mb-5">
+    <div class="flex gap-3">
+        <input type="text"
+               @bind="Keyword"
+               @bind:event="oninput"
+               @onkeydown="HandleKeydownAsync"
+               placeholder="이름, 아이디, 이메일 검색"
+               class="form-input flex-1"/>
+        <button @onclick="LoadUsersAsync" class="btn btn-primary px-4">검색</button>
+    </div>
+</div>
+
+@* 유저 테이블 *@
+<div class="card overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>아이디</th>
+                    <th>이름</th>
+                    <th>이메일</th>
+                    <th>연락처</th>
+                    <th>등급</th>
+                    <th>인증</th>
+                    <th>상태</th>
+                    <th>마지막 로그인</th>
+                    <th class="text-right">작업</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Users.Any())
+                {
+                    <tr>
+                        <td colspan="10" class="text-center py-12 text-slate-400">데이터가 없습니다.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var user in PagedUsers)
+                    {
+                        var u = user;
+                        <tr class="@(!u.IsActive ? "opacity-50" : "")">
+                            <td class="text-xs font-mono text-slate-400">@u.UserId</td>
+                            <td class="font-medium text-slate-800">@u.LoginId</td>
+                            <td>@u.Name</td>
+                            <td class="text-sm">@u.Email</td>
+                            <td class="text-sm">@(u.Mobile ?? "-")</td>
+                            <td>
+                                <select @onchange="e => OnGradeSelectChange(u, e.Value?.ToString())"
+                                        class="text-xs border border-slate-200 rounded px-2 py-1 text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-300">
+                                    <option value="USER" selected="@(u.GradeCode == "USER")">일반 유저</option>
+                                    <option value="ADMIN" selected="@(u.GradeCode == "ADMIN")">관리자</option>
+                                    <option value="SYSTEM_ADMIN" selected="@(u.GradeCode == "SYSTEM_ADMIN")">최고 관리자</option>
+                                </select>
+                            </td>
+                            <td>
+                                @if (u.EmailVerified)
+                                {
+                                    <span class="status-badge status-approved">인증됨</span>
+                                }
+                                else
+                                {
+                                    <span class="status-badge status-rejected">미인증</span>
+                                }
+                            </td>
+                            <td>
+                                @if (u.IsActive)
+                                {
+                                    <span class="status-badge status-approved">활성</span>
+                                }
+                                else
+                                {
+                                    <span class="status-badge status-cancelled">비활성</span>
+                                }
+                            </td>
+                            <td class="text-xs text-slate-400">@(u.LastLoginAt?.ToString("MM/dd HH:mm") ?? "-")</td>
+                            <td>
+                                <div class="flex justify-end gap-1">
+                                    <button @onclick="() => OpenToggleDialog(u)"
+                                            class="@(u.IsActive ? "px-2 py-1 text-xs rounded border border-red-200 text-red-600 hover:bg-red-50" : "px-2 py-1 text-xs rounded border border-emerald-200 text-emerald-600 hover:bg-emerald-50") transition-colors">
+                                        @(u.IsActive ? "비활성화" : "활성화")
+                                    </button>
+                                    <button @onclick="() => OpenResetPwDialog(u)"
+                                            class="px-2 py-1 text-xs rounded border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors">
+                                        PW초기화
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<Pagination TotalCount="@Users.Count"
+            PageSize="@PageSize"
+            CurrentPage="@CurrentPage"
+            OnPageChanged="p => CurrentPage = p"/>

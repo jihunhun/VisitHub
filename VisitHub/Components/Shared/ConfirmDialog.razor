@@ -1,0 +1,72 @@
+@* 확인/취소 모달 다이얼로그 컴포넌트.
+   위험한 작업(삭제, 결재라인 변경 등)을 실행하기 전에 사용자 확인을 받는다. *@
+
+@if (IsVisible)
+{
+    @* 모달 오버레이 *@
+    <div class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" @onclick="HandleCancel">
+
+        @* 모달 카드 (@onclick:stopPropagation으로 배경 클릭과 구분) *@
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md p-6" @onclick:stopPropagation="true">
+
+            @* 아이콘 + 제목 *@
+            <div class="flex items-start gap-4 mb-4">
+                @if (IsDestructive)
+                {
+                    @* 위험 동작 시 빨간 아이콘 *@
+                    <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
+                        <svg class="w-5 h-5 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                        </svg>
+                    </div>
+                }
+                else
+                {
+                    @* 일반 동작 시 파란 아이콘 *@
+                    <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+                        <svg class="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                    </div>
+                }
+
+                <div>
+                    <h3 class="text-base font-semibold text-slate-900">@Title</h3>
+                    <p class="text-sm text-slate-500 mt-1">@Message</p>
+                    @* 추가 안내 메시지 (선택) *@
+                    @if (!string.IsNullOrEmpty(SubMessage))
+                    {
+                        <p class="text-xs text-slate-400 mt-2 p-2 bg-slate-50 rounded">@SubMessage</p>
+                    }
+                </div>
+            </div>
+
+            @* 거절 사유 입력 (IsReasonRequired = true인 경우) *@
+            @if (IsReasonRequired)
+            {
+                <div class="mb-4">
+                    <label class="form-label">거절 사유 <span class="text-red-500">*</span></label>
+                    <textarea @bind="InputReason"
+                              rows="3"
+                              placeholder="거절 사유를 입력해주세요."
+                              class="form-input resize-none"></textarea>
+                    @if (ShowReasonError)
+                    {
+                        <p class="text-xs text-red-500 mt-1">거절 사유를 입력해주세요.</p>
+                    }
+                </div>
+            }
+
+            @* 버튼 영역 *@
+            <div class="flex justify-end gap-2 mt-2">
+                <button @onclick="HandleCancel" class="btn btn-secondary">
+                    @CancelText
+                </button>
+                <button @onclick="HandleConfirm"
+                        class="@(IsDestructive ? "btn btn-danger" : "btn btn-primary")">
+                    @ConfirmText
+                </button>
+            </div>
+        </div>
+    </div>
+}

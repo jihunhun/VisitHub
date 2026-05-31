@@ -1,5 +1,5 @@
 ﻿<!DOCTYPE html>
-<html lang="en">
+<html lang="ko">
 
 <head>
     <meta charset="utf-8"/>
@@ -10,11 +10,15 @@
     <link rel="stylesheet" href="@Assets["VisitHub.styles.css"]"/>
     <ImportMap/>
     <link rel="icon" type="image/png" href="favicon.png"/>
-    <HeadOutlet/>
+    @* HeadOutlet을 InteractiveServer로 지정해야 PageTitle 등이 정상 동작 *@
+    <HeadOutlet @rendermode="RenderMode.InteractiveServer"/>
 </head>
 
 <body>
-<Routes/>
+@* Routes를 InteractiveServer로 지정: 앱 전체가 하나의 SignalR 회로를 유지.
+   Scoped 서비스(MockAuthStateProvider 포함)가 페이지 이동 시에도 유지되어
+   메모리 기반 인증 상태가 정상적으로 동작한다. *@
+<Routes @rendermode="RenderMode.InteractiveServer"/>
 <ReconnectModal/>
 <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>

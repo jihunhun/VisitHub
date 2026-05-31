@@ -1,0 +1,40 @@
+@* 페이지네이션 컴포넌트.
+   총 건수, 페이지 크기, 현재 페이지를 받아 < 1 2 3 4 5 > 형태로 렌더링한다.
+   페이지 버튼은 최대 5개씩 표시한다. *@
+
+@if (TotalPages > 1)
+{
+    <div class="flex items-center justify-center gap-1 mt-4">
+
+        @* 이전 페이지 버튼 *@
+        <button @onclick="GoPrev"
+                disabled="@(CurrentPage <= 1)"
+                class="px-3 py-1.5 text-sm rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+            &lsaquo;
+        </button>
+
+        @* 페이지 번호 버튼들 *@
+        @foreach (var page in PageNumbers)
+        {
+            var pageNum = page; @* 클로저 캡처를 위한 로컬 변수 *@
+            <button @onclick="() => GoPage(pageNum)"
+                    class="@(pageNum == CurrentPage
+                        ? "px-3 py-1.5 text-sm rounded-md bg-blue-600 text-white font-semibold"
+                        : "px-3 py-1.5 text-sm rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors")">
+                @pageNum
+            </button>
+        }
+
+        @* 다음 페이지 버튼 *@
+        <button @onclick="GoNext"
+                disabled="@(CurrentPage >= TotalPages)"
+                class="px-3 py-1.5 text-sm rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+            &rsaquo;
+        </button>
+    </div>
+
+    @* 페이지 정보 표시 *@
+    <p class="text-center text-xs text-slate-400 mt-2">
+        전체 @(TotalCount)건 중 @StartItem - @(EndItem)번
+    </p>
+}

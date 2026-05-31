@@ -1,0 +1,28 @@
+@inherits LayoutComponentBase
+
+@* 비로그인 사용자를 위한 공개 레이아웃.
+   전체화면 콘텐츠에 최소한의 헤더만 표시한다.
+   주로 Home, VisitStart, GuestApply, GuestLookup에서 사용. *@
+
+<div class="relative min-h-screen">
+
+    @* 우측 상단 최소 네비게이션 *@
+    <header class="absolute top-0 right-0 z-50 p-4 flex items-center gap-3">
+        <a href="/login" class="text-sm font-medium text-white/90 hover:text-white px-4 py-2 rounded-md border border-white/30 hover:bg-white/10 transition-colors">
+            로그인
+        </a>
+        <a href="/visit/start" class="text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md transition-colors">
+            방문 신청
+        </a>
+    </header>
+
+    @* 페이지 콘텐츠 (Home.razor의 영상 배경 등이 여기에 위치) *@
+    @Body
+</div>
+
+@* Blazor 에러 UI *@
+<div id="blazor-error-ui" data-nosnippet>
+    오류가 발생했습니다.
+    <a href="." class="underline">새로고침</a>
+    <span class="dismiss">✕</span>
+</div>

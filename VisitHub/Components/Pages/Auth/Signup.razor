@@ -1,0 +1,103 @@
+@page "/signup"
+@layout AuthLayout
+
+<PageTitle>회원가입 - VisitHub</PageTitle>
+
+<div>
+    <h2 class="text-2xl font-bold text-slate-900 mb-1">회원가입</h2>
+    <p class="text-sm text-slate-500 mb-7">VisitHub 계정을 만들어 방문 신청을 시작하세요.</p>
+
+    <EditForm Model="Model" OnValidSubmit="HandleSignupAsync">
+        <DataAnnotationsValidator/>
+
+        @* 아이디 *@
+        <div class="form-group">
+            <label class="form-label">아이디 <span class="text-red-500">*</span></label>
+            <div class="flex gap-2">
+                <InputText @bind-Value="Model.LoginId"
+                           placeholder="4자 이상 영문/숫자"
+                           class="form-input flex-1"
+                           autocomplete="username"/>
+                <button type="button" @onclick="CheckLoginIdAsync"
+                        disabled="@string.IsNullOrWhiteSpace(Model.LoginId)"
+                        class="btn btn-secondary flex-shrink-0 whitespace-nowrap">
+                    중복 확인
+                </button>
+            </div>
+            <ValidationMessage For="@(() => Model.LoginId)" class="validation-message"/>
+            @if (LoginIdChecked)
+            {
+                <p class="@(IsLoginIdAvailable ? "text-emerald-600" : "text-red-500") text-xs mt-1">
+                    @(IsLoginIdAvailable ? "사용 가능한 아이디입니다." : "이미 사용 중인 아이디입니다.")
+                </p>
+            }
+        </div>
+
+        @* 비밀번호 *@
+        <div class="form-group">
+            <label class="form-label">비밀번호 <span class="text-red-500">*</span></label>
+            <InputText type="password" @bind-Value="Model.Password"
+                       placeholder="6자 이상"
+                       class="form-input"
+                       autocomplete="new-password"/>
+            <ValidationMessage For="@(() => Model.Password)" class="validation-message"/>
+        </div>
+
+        @* 비밀번호 확인 *@
+        <div class="form-group">
+            <label class="form-label">비밀번호 확인 <span class="text-red-500">*</span></label>
+            <InputText type="password" @bind-Value="Model.PasswordConfirm"
+                       placeholder="비밀번호를 다시 입력하세요"
+                       class="form-input"
+                       autocomplete="new-password"/>
+            <ValidationMessage For="@(() => Model.PasswordConfirm)" class="validation-message"/>
+        </div>
+
+        @* 이름 *@
+        <div class="form-group">
+            <label class="form-label">이름 <span class="text-red-500">*</span></label>
+            <InputText @bind-Value="Model.Name"
+                       placeholder="실명을 입력하세요"
+                       class="form-input"/>
+            <ValidationMessage For="@(() => Model.Name)" class="validation-message"/>
+        </div>
+
+        @* 연락처 *@
+        <div class="form-group">
+            <label class="form-label">연락처</label>
+            <InputText @bind-Value="Model.Mobile"
+                       placeholder="010-0000-0000"
+                       class="form-input"/>
+        </div>
+
+        @* 이메일 인증 *@
+        <div class="form-group">
+            <label class="form-label">이메일 <span class="text-red-500">*</span></label>
+            <EmailVerificationBox PurposeCode="SIGNUP" OnVerified="OnEmailVerified"/>
+            @if (!Model.EmailVerified && IsSubmitAttempted)
+            {
+                <p class="validation-message">이메일 인증을 완료해주세요.</p>
+            }
+        </div>
+
+        @* 에러/성공 메시지 *@
+        @if (!string.IsNullOrEmpty(ErrorMessage))
+        {
+            <div class="flex items-center gap-2 p-3 mb-4 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+                <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+                @ErrorMessage
+            </div>
+        }
+
+        <button type="submit" disabled="@IsLoading" class="btn btn-primary w-full py-2.5 text-base">
+            @(IsLoading ? "처리 중..." : "가입하기")
+        </button>
+    </EditForm>
+
+    <p class="text-center text-sm text-slate-500 mt-5">
+        이미 계정이 있으신가요?
+        <a href="/login" class="text-blue-600 font-medium hover:underline">로그인</a>
+    </p>
+</div>

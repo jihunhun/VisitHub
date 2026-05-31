@@ -1,7 +1,79 @@
 ﻿@page "/"
+@layout PublicLayout
 
-<PageTitle>Home</PageTitle>
+@* 홈 랜딩 페이지 (PublicLayout 사용).
+   로그인 상태이면 자동으로 /my/visits로 이동한다.
+   비로그인 상태이면 영상 배경 랜딩 페이지를 표시한다. *@
 
-<h1>Hello, world!</h1>
+<PageTitle>VisitHub - 기업 방문 관리 시스템</PageTitle>
 
-Welcome to your new app.
+@* 전체화면 영상 배경 섹션 *@
+<div class="relative min-h-screen bg-slate-900 flex items-center justify-center overflow-hidden">
+
+    @* 배경 그라데이션 (영상 대체 - Mock 단계) *@
+    <div class="absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950"></div>
+
+    @* 배경 장식 원 *@
+    <div class="absolute top-1/4 -left-20 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl"></div>
+    <div class="absolute bottom-1/4 -right-20 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl"></div>
+
+    @* 중앙 콘텐츠 *@
+    <div class="relative z-10 text-center px-6 max-w-2xl mx-auto">
+
+        @* 로고 *@
+        <div class="flex items-center justify-center gap-3 mb-8">
+            <div class="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center">
+                <svg class="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                </svg>
+            </div>
+            <span class="text-3xl font-bold text-white tracking-tight">VisitHub</span>
+        </div>
+
+        @* 헤드라인 *@
+        <h1 class="text-4xl sm:text-5xl font-bold text-white mb-4 leading-tight">
+            기업 방문 신청을<br/>
+            <span class="text-blue-400">더 빠르고 안전하게</span>
+        </h1>
+        <p class="text-lg text-slate-300 mb-10">
+            방문 신청부터 결재 승인까지, 하나의 플랫폼으로 관리하세요.
+        </p>
+
+        @* CTA 버튼 *@
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <a href="/login"
+               class="w-full sm:w-auto px-8 py-3.5 rounded-lg bg-white text-slate-900 font-semibold text-base hover:bg-slate-100 transition-colors shadow-lg">
+                로그인
+            </a>
+            <a href="/visit/start"
+               class="w-full sm:w-auto px-8 py-3.5 rounded-lg bg-blue-600 text-white font-semibold text-base hover:bg-blue-700 transition-colors shadow-lg">
+                방문 신청
+            </a>
+        </div>
+
+        @* 비회원 조회 링크 *@
+        <p class="mt-6 text-sm text-slate-400">
+            신청 내역 조회는
+            <a href="/visit/guest/lookup" class="text-blue-400 hover:underline">비회원 신청 조회</a>에서 확인하세요.
+        </p>
+    </div>
+
+    @* 하단 특징 소개 *@
+    <div class="absolute bottom-0 left-0 right-0 px-6 py-8">
+        <div class="max-w-4xl mx-auto grid grid-cols-3 gap-6 text-center">
+            <div>
+                <p class="text-2xl font-bold text-white">간편한 신청</p>
+                <p class="text-sm text-slate-400 mt-1">몇 번의 클릭으로 방문 신청</p>
+            </div>
+            <div>
+                <p class="text-2xl font-bold text-white">실시간 결재</p>
+                <p class="text-sm text-slate-400 mt-1">다단계 결재 라인 자동 처리</p>
+            </div>
+            <div>
+                <p class="text-2xl font-bold text-white">통합 관리</p>
+                <p class="text-sm text-slate-400 mt-1">방문자 이력 및 현황 한눈에</p>
+            </div>
+        </div>
+    </div>
+</div>

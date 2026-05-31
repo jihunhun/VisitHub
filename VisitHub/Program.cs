@@ -1,38 +1,77 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
+using VisitHub.Auth;
 using VisitHub.Components;
 using VisitHub.Domains.Users;
 using VisitHub.Infrastructure.Data;
 using VisitHub.Infrastructure.Data.BaseRepositoris;
 using VisitHub.Infrastructure.Data.UnitOfWork;
-
+using VisitHub.Services.Mock;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+// Blazor Server + 인터랙티브 서버 렌더링 활성화
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
+// EF Core: DB 연결 (Mock 단계에서는 실제 DB 없어도 앱 구동 가능)
 builder.Services.AddDbContextFactory<AppDbContext>(options =>
 {
     options.UseSqlServer(builder.Configuration.GetConnectionString("Default"));
 });
 
-// Program.cs에 추가
-builder.Services.AddTransient<IUnitOfWork, UnitOfWork>(); 
+// 기존 도메인 서비스 (실제 DB 연동 시 사용)
+builder.Services.AddTransient<IUnitOfWork, UnitOfWork>();
 builder.Services.AddTransient<IUserService, UserService>();
+
+// ─── 인증/인가 ────────────────────────────────────────────────────────────────
+// Cookie 인증 스키마 등록 (실제 배포 시 Cookie 기반으로 전환)
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/login";
+        options.LogoutPath = "/auth/signout";
+        options.ExpireTimeSpan = TimeSpan.FromDays(7);
+        options.SlidingExpiration = true;
+    });
+
+builder.Services.AddAuthorization();
+
+// Blazor의 CascadingAuthenticationState 사용을 위해 필요
+// AuthorizeView, [Authorize] 어트리뷰트 모두 이 서비스 기반으로 동작
+builder.Services.AddCascadingAuthenticationState();
+
+// Mock 인증 상태 프로바이더 (실제 Cookie 없이 메모리 내 로그인 상태 관리)
+// 구체 타입으로도 등록: Login, MainLayout 등에서 직접 주입하기 위해 필요
+// 실제 배포 시 이 두 줄을 실제 AuthStateProvider로 교체
+builder.Services.AddScoped<MockAuthStateProvider>();
+builder.Services.AddScoped<AuthenticationStateProvider>(sp =>
+    sp.GetRequiredService<MockAuthStateProvider>());
+
+// ─── Mock 서비스 ───────────────────────────────────────────────────────────────
+// 백엔드 미완성 단계에서 정적 in-memory 데이터로 UI 동작 확인
+// 실제 DB 연동 시 각 인터페이스의 실제 구현체로 교체
+builder.Services.AddScoped<IMockAuthService, MockAuthService>();
+builder.Services.AddScoped<IMockVisitService, MockVisitService>();
+builder.Services.AddScoped<IMockUserManageService, MockUserManageService>();
+builder.Services.AddScoped<IMockApprovalService, MockApprovalService>();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// HTTP 파이프라인 구성
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 
-app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseStatusCodePagesWithReExecute("/Error");
 app.UseHttpsRedirection();
+
+// 인증/인가 미들웨어 (UseRouting 이후, UseEndpoints 이전에 위치해야 함)
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.UseAntiforgery();
 

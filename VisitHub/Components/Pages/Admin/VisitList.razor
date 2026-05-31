@@ -1,0 +1,63 @@
+@page "/admin/visits"
+@attribute [Authorize(Roles = "ADMIN,SYSTEM_ADMIN")]
+
+<PageTitle>방문 신청 목록 - VisitHub</PageTitle>
+
+<ToastNotification @ref="_toast"/>
+<ConfirmDialog IsVisible="@ShowDeleteDialog"
+               Title="신청 삭제"
+               Message="이 방문 신청을 삭제하시겠습니까?"
+               SubMessage="거절된 신청만 삭제할 수 있습니다. 삭제 후 복구할 수 없습니다."
+               IsDestructive="true"
+               ConfirmText="삭제"
+               OnConfirm="ConfirmDeleteAsync"
+               OnCancel="() => ShowDeleteDialog = false"/>
+
+<div class="page-header">
+    <h1 class="page-title">방문 신청 목록</h1>
+    <p class="page-subtitle">전체 방문 신청을 조회하고 관리합니다.</p>
+</div>
+
+@* 필터 영역 *@
+<div class="card p-4 mb-5">
+    <div class="flex flex-col sm:flex-row gap-3">
+
+        @* 상태 필터 *@
+        <select @bind="StatusFilter" class="form-input sm:w-40">
+            <option value="ALL">전체 상태</option>
+            <option value="PENDING">승인 대기</option>
+            <option value="APPROVED">승인 완료</option>
+            <option value="REJECTED">거절됨</option>
+            <option value="COMPLETED">완료</option>
+            <option value="DRAFT">임시저장</option>
+        </select>
+
+        @* 키워드 검색 *@
+        <div class="flex gap-2 flex-1">
+            <input type="text"
+                   @bind="Keyword"
+                   @bind:event="oninput"
+                   @onkeydown="HandleKeydown"
+                   placeholder="신청자명, 방문목적, 방문장소 검색"
+                   class="form-input flex-1"/>
+            <button @onclick="HandleSearchAsync" class="btn btn-primary px-4">검색</button>
+            <button @onclick="HandleResetAsync" class="btn btn-secondary px-4">초기화</button>
+        </div>
+    </div>
+</div>
+
+@* 결과 카운트 *@
+<div class="flex items-center justify-between mb-3">
+    <p class="text-sm text-slate-500">총 <strong class="text-slate-800">@AllItems.Count</strong>건</p>
+</div>
+
+@* 테이블 *@
+<VisitListTable Items="@PagedItems.ToList()"
+                ShowDeleteAction="@IsSystemAdmin"
+                OnDelete="OpenDeleteDialog"/>
+
+@* 페이지네이션 *@
+<Pagination TotalCount="@AllItems.Count"
+            PageSize="@PageSize"
+            CurrentPage="@CurrentPage"
+            OnPageChanged="p => CurrentPage = p"/>

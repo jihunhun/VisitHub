@@ -1,0 +1,148 @@
+@page "/visit/apply"
+@attribute [Authorize]
+
+<PageTitle>방문 신청 - VisitHub</PageTitle>
+
+<ToastNotification @ref="_toast"/>
+
+<div class="max-w-3xl mx-auto">
+    <div class="page-header">
+        <h1 class="page-title">방문 신청</h1>
+        <p class="page-subtitle">
+            @if (Model.ReserveId.HasValue)
+            {
+                <span>임시저장된 신청서를 이어서 작성합니다. (신청번호 #@Model.ReserveId)</span>
+            }
+            else
+            {
+                <span>새 방문 신청서를 작성합니다.</span>
+            }
+        </p>
+    </div>
+
+    <EditForm Model="Model" OnValidSubmit="HandleSubmitAsync">
+        <DataAnnotationsValidator/>
+
+        @* ─── 방문 정보 카드 ───────────────────────────────── *@
+        <div class="card p-6 mb-5">
+            <h2 class="text-base font-semibold text-slate-800 mb-4 pb-3 border-b border-slate-100">방문 정보</h2>
+
+            <div class="form-group">
+                <label class="form-label">방문 목적 <span class="text-red-500">*</span></label>
+                <InputText @bind-Value="Model.Purpose"
+                           placeholder="예: 신규 프로젝트 협의, 장비 납품, 면접 등"
+                           class="form-input"/>
+                <ValidationMessage For="@(() => Model.Purpose)" class="validation-message"/>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">방문 장소 <span class="text-red-500">*</span></label>
+                <InputText @bind-Value="Model.VisitLocation"
+                           placeholder="예: 본관 3층 회의실 A"
+                           class="form-input"/>
+                <ValidationMessage For="@(() => Model.VisitLocation)" class="validation-message"/>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="form-group">
+                    <label class="form-label">방문 시작일시 <span class="text-red-500">*</span></label>
+                    <InputDate Type="InputDateType.DateTimeLocal"
+                               @bind-Value="Model.StartVisitDate"
+                               class="form-input"/>
+                    <ValidationMessage For="@(() => Model.StartVisitDate)" class="validation-message"/>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">방문 종료일시 <span class="text-red-500">*</span></label>
+                    <InputDate Type="InputDateType.DateTimeLocal"
+                               @bind-Value="Model.EndVisitDate"
+                               class="form-input"/>
+                    <ValidationMessage For="@(() => Model.EndVisitDate)" class="validation-message"/>
+                </div>
+            </div>
+        </div>
+
+        @* ─── 방문자 목록 카드 ─────────────────────────────── *@
+        <div class="card p-6 mb-5">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                <h2 class="text-base font-semibold text-slate-800">방문자 목록</h2>
+                <button type="button" @onclick="AddVisitor"
+                        class="flex items-center gap-1 text-sm text-blue-600 hover:text-blue-700 font-medium">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    방문자 추가
+                </button>
+            </div>
+
+            @for (int i = 0; i < Model.Visitors.Count; i++)
+            {
+                var idx = i;
+                <div class="@(i > 0 ? "mt-4 pt-4 border-t border-slate-100" : "")">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-sm font-medium text-slate-700 flex items-center gap-2">
+                            @if (idx == 0)
+                            {
+                                <span class="text-xs px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded font-semibold">대표</span>
+                            }
+                            방문자 @(idx + 1)
+                        </span>
+                        @if (Model.Visitors.Count > 1)
+                        {
+                            <button type="button" @onclick="() => RemoveVisitor(idx)"
+                                    class="text-xs text-red-500 hover:text-red-700">
+                                삭제
+                            </button>
+                        }
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="form-group mb-0">
+                            <label class="form-label text-xs">이름 *</label>
+                            <InputText @bind-Value="Model.Visitors[idx].Name"
+                                       placeholder="방문자 이름"
+                                       class="form-input"/>
+                        </div>
+                        <div class="form-group mb-0">
+                            <label class="form-label text-xs">연락처 *</label>
+                            <InputText @bind-Value="Model.Visitors[idx].Mobile"
+                                       placeholder="010-0000-0000"
+                                       class="form-input"/>
+                        </div>
+                        <div class="form-group mb-0">
+                            <label class="form-label text-xs">이메일 *</label>
+                            <InputText type="email" @bind-Value="Model.Visitors[idx].Email"
+                                       placeholder="visitor@email.com"
+                                       class="form-input"/>
+                        </div>
+                        <div class="form-group mb-0">
+                            <label class="form-label text-xs">방문자 유형</label>
+                            <InputSelect @bind-Value="Model.Visitors[idx].VisitorTypeId" class="form-input">
+                                @foreach (var type in VisitorTypes)
+                                {
+                                    <option value="@type.VisitorTypeId">@type.TypeName</option>
+                                }
+                            </InputSelect>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        @* ─── 버튼 영역 ────────────────────────────────────── *@
+        <div class="flex items-center justify-between">
+            <a href="/my/visits" class="btn btn-secondary">취소</a>
+            <div class="flex gap-3">
+                <button type="button" @onclick="HandleSaveDraftAsync"
+                        disabled="@IsLoading"
+                        class="btn btn-secondary">
+                    임시저장
+                </button>
+                <button type="submit"
+                        disabled="@IsLoading"
+                        class="btn btn-primary px-6">
+                    @(IsLoading ? "처리 중..." : "신청 완료")
+                </button>
+            </div>
+        </div>
+    </EditForm>
+</div>

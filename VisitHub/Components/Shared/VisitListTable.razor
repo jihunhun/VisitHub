@@ -1,0 +1,114 @@
+@* 방문 신청 목록 테이블 컴포넌트.
+   /admin/visits(전체 목록)와 /admin/approvals(결재 대기함)에서 공통으로 사용한다.
+   ShowApprovalActions=true인 경우 승인/거절 버튼을 표시한다. *@
+
+<div class="card overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>신청번호</th>
+                    <th>신청자</th>
+                    <th>방문 목적</th>
+                    <th>방문 장소</th>
+                    <th>방문 기간</th>
+                    <th>상태</th>
+                    @if (ShowApprovalActions)
+                    {
+                        <th>승인 단계</th>
+                    }
+                    <th>신청일</th>
+                    <th class="text-right">작업</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Items.Any())
+                {
+                    <tr>
+                        <td colspan="@(ShowApprovalActions ? 9 : 8)" class="text-center py-12 text-slate-400">
+                            <div class="flex flex-col items-center gap-2">
+                                <svg class="w-10 h-10 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                                </svg>
+                                <p>데이터가 없습니다.</p>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var item in Items)
+                    {
+                        var visit = item; @* 클로저 캡처 *@
+                        <tr>
+                            <td>
+                                <span class="text-xs font-mono text-slate-400">#@visit.VisitReserveId</span>
+                            </td>
+                            <td>
+                                <div class="font-medium text-slate-800">
+                                    @(visit.GuestName ?? visit.ApplicantName ?? "-")
+                                </div>
+                                @if (!string.IsNullOrEmpty(visit.GuestName))
+                                {
+                                    <span class="text-xs text-slate-400">비회원</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="truncate max-w-40 block" title="@visit.Purpose">
+                                    @(visit.Purpose ?? "-")
+                                </span>
+                            </td>
+                            <td>@(visit.VisitLocation ?? "-")</td>
+                            <td>
+                                <span class="text-xs">@visit.StartVisitDate.ToString("MM/dd HH:mm")</span>
+                                <span class="text-slate-400 text-xs"> ~ </span>
+                                <span class="text-xs">@visit.EndVisitDate.ToString("MM/dd HH:mm")</span>
+                            </td>
+                            <td><VisitStatusBadge StatusCode="@visit.StatusCode"/></td>
+                            @if (ShowApprovalActions)
+                            {
+                                <td>
+                                    <span class="text-xs text-slate-600">
+                                        @visit.CurrentApprovalStep / @visit.RequiredApprovalCount 단계
+                                    </span>
+                                </td>
+                            }
+                            <td class="text-xs text-slate-400">@visit.InsertDate.ToString("yyyy/MM/dd")</td>
+                            <td>
+                                <div class="flex justify-end gap-1">
+                                    @* 상세보기 버튼 *@
+                                    <a href="/visits/@visit.VisitReserveId"
+                                       class="px-2 py-1 text-xs rounded border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors">
+                                        상세
+                                    </a>
+
+                                    @* 결재 대기함: 승인/거절 버튼 *@
+                                    @if (ShowApprovalActions && visit.StatusCode == "PENDING")
+                                    {
+                                        <button @onclick="() => OnApprove.InvokeAsync(visit.VisitReserveId)"
+                                                class="px-2 py-1 text-xs rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors">
+                                            승인
+                                        </button>
+                                        <button @onclick="() => OnReject.InvokeAsync(visit.VisitReserveId)"
+                                                class="px-2 py-1 text-xs rounded bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition-colors">
+                                            거절
+                                        </button>
+                                    }
+
+                                    @* SYSTEM_ADMIN 전용 삭제 버튼 *@
+                                    @if (ShowDeleteAction && visit.StatusCode == "REJECTED")
+                                    {
+                                        <button @onclick="() => OnDelete.InvokeAsync(visit.VisitReserveId)"
+                                                class="px-2 py-1 text-xs rounded bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition-colors">
+                                            삭제
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

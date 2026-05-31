@@ -1,0 +1,156 @@
+@page "/visits/{VisitReserveId:int}"
+
+<PageTitle>방문 신청 상세 - VisitHub</PageTitle>
+
+@if (Visit == null)
+{
+    <div class="flex items-center justify-center h-64">
+        <p class="text-slate-400">데이터를 불러오는 중...</p>
+    </div>
+}
+else
+{
+    <div class="max-w-3xl mx-auto">
+
+        @* 헤더 *@
+        <div class="flex items-center justify-between mb-6">
+            <div>
+                <div class="flex items-center gap-3 mb-1">
+                    <h1 class="page-title mb-0">방문 신청 상세</h1>
+                    <VisitStatusBadge StatusCode="@Visit.StatusCode"/>
+                </div>
+                <p class="page-subtitle">신청번호 #@Visit.VisitReserveId · 등록일 @Visit.InsertDate.ToString("yyyy/MM/dd")</p>
+            </div>
+            <button @onclick="GoBack" class="btn btn-secondary text-sm">
+                ← 목록으로
+            </button>
+        </div>
+
+        @* 신청 정보 카드 *@
+        <div class="card p-6 mb-4">
+            <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-4">신청 정보</h2>
+            <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <dt class="text-xs text-slate-400 mb-1">신청자</dt>
+                    <dd class="font-medium text-slate-800">
+                        @(Visit.GuestName ?? Visit.ApplicantName ?? "-")
+                        @if (!string.IsNullOrEmpty(Visit.GuestName))
+                        {
+                            <span class="ml-1 text-xs text-slate-400">(비회원)</span>
+                        }
+                    </dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-slate-400 mb-1">방문 목적</dt>
+                    <dd class="font-medium text-slate-800">@(Visit.Purpose ?? "-")</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-slate-400 mb-1">방문 장소</dt>
+                    <dd class="font-medium text-slate-800">@(Visit.VisitLocation ?? "-")</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-slate-400 mb-1">방문 기간</dt>
+                    <dd class="font-medium text-slate-800">
+                        @Visit.StartVisitDate.ToString("yyyy/MM/dd HH:mm") ~
+                        @Visit.EndVisitDate.ToString("MM/dd HH:mm")
+                    </dd>
+                </div>
+                @if (Visit.StatusCode == "REJECTED")
+                {
+                    <div class="sm:col-span-2">
+                        <dt class="text-xs text-slate-400 mb-1">거절 사유</dt>
+                        <dd class="text-red-700 font-medium">@(Visit.RejectReason ?? "-")</dd>
+                    </div>
+                }
+            </dl>
+        </div>
+
+        @* 방문자 목록 카드 *@
+        <div class="card overflow-hidden mb-4">
+            <div class="px-6 py-4 border-b border-slate-100">
+                <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wider">방문자 목록</h2>
+            </div>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>구분</th>
+                        <th>이름</th>
+                        <th>연락처</th>
+                        <th>이메일</th>
+                        <th>방문자 유형</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Visit.Visitors.Any())
+                    {
+                        <tr><td colspan="5" class="text-center py-6 text-slate-400">방문자 정보 없음</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var v in Visit.Visitors)
+                        {
+                            <tr>
+                                <td>
+                                    @if (v.IsPrimary)
+                                    {
+                                        <span class="text-xs px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded font-semibold">대표</span>
+                                    }
+                                </td>
+                                <td class="font-medium">@v.Name</td>
+                                <td>@(v.Mobile ?? "-")</td>
+                                <td>@(v.Email ?? "-")</td>
+                                <td>@v.VisitorTypeName</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @* 결재 현황 카드 *@
+        @if (Visit.Approvals.Any())
+        {
+            <div class="card overflow-hidden mb-4">
+                <div class="px-6 py-4 border-b border-slate-100">
+                    <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wider">결재 현황</h2>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>단계</th>
+                            <th>결재자</th>
+                            <th>결정</th>
+                            <th>처리일시</th>
+                            <th>의견</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in Visit.Approvals.OrderBy(x => x.StepOrder))
+                        {
+                            <tr>
+                                <td>Step @a.StepOrder</td>
+                                <td class="font-medium">@a.ApproverName</td>
+                                <td>
+                                    @switch (a.DecisionCode)
+                                    {
+                                        case "APPROVED":
+                                            <span class="status-badge status-approved">승인</span>
+                                            break;
+                                        case "REJECTED":
+                                            <span class="status-badge status-rejected">거절</span>
+                                            break;
+                                        default:
+                                            <span class="status-badge status-pending">대기 중</span>
+                                            break;
+                                    }
+                                </td>
+                                <td class="text-xs text-slate-500">@(a.DecidedAt?.ToString("yyyy/MM/dd HH:mm") ?? "-")</td>
+                                <td class="text-sm">@(a.Comment ?? "-")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}

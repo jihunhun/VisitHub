@@ -1,0 +1,98 @@
+@page "/visit/guest"
+@layout PublicLayout
+
+<PageTitle>비회원 방문 신청 - VisitHub</PageTitle>
+
+<div class="min-h-screen bg-slate-50 py-8 px-4">
+    <div class="max-w-2xl mx-auto">
+
+        @* 헤더 *@
+        <div class="mb-6">
+            <a href="/visit/start" class="inline-flex items-center gap-2 text-slate-500 hover:text-slate-700 text-sm mb-4 transition-colors">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
+                뒤로
+            </a>
+            <div class="text-center">
+                <h1 class="text-2xl font-bold text-slate-900">비회원 방문 신청</h1>
+                <p class="text-sm text-slate-500 mt-1">이메일 인증 후 방문 신청을 진행합니다.</p>
+            </div>
+        </div>
+
+        @if (!IsEmailVerified)
+        {
+            @* Step 1: 이메일 인증 *@
+            <div class="card p-6">
+                <h2 class="text-base font-semibold text-slate-800 mb-4">1단계: 이메일 인증</h2>
+                <p class="text-sm text-slate-500 mb-4">신청 확인을 위해 이메일 인증이 필요합니다.</p>
+                <EmailVerificationBox PurposeCode="GUEST_ACCESS" OnVerified="OnEmailVerified"/>
+            </div>
+        }
+        else
+        {
+            @* Step 2: 방문 신청 정보 입력 *@
+            <EditForm Model="Model" OnValidSubmit="HandleSubmitAsync">
+                <DataAnnotationsValidator/>
+
+                @* 비회원 정보 카드 *@
+                <div class="card p-6 mb-4">
+                    <h2 class="text-base font-semibold text-slate-800 mb-4 pb-3 border-b border-slate-100">
+                        신청자 정보
+                        <span class="ml-2 text-xs font-normal text-slate-400">(인증된 이메일: @GuestEmail)</span>
+                    </h2>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="form-group">
+                            <label class="form-label">이름 <span class="text-red-500">*</span></label>
+                            <InputText @bind-Value="Model.Visitors[0].Name"
+                                       placeholder="실명을 입력하세요"
+                                       class="form-input"/>
+                            <ValidationMessage For="@(() => Model.Visitors[0].Name)" class="validation-message"/>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">연락처 <span class="text-red-500">*</span></label>
+                            <InputText @bind-Value="Model.Visitors[0].Mobile"
+                                       placeholder="010-0000-0000"
+                                       class="form-input"/>
+                            <ValidationMessage For="@(() => Model.Visitors[0].Mobile)" class="validation-message"/>
+                        </div>
+                    </div>
+                </div>
+
+                @* 방문 정보 카드 *@
+                <div class="card p-6 mb-4">
+                    <h2 class="text-base font-semibold text-slate-800 mb-4 pb-3 border-b border-slate-100">방문 정보</h2>
+
+                    <div class="form-group">
+                        <label class="form-label">방문 목적 <span class="text-red-500">*</span></label>
+                        <InputText @bind-Value="Model.Purpose" placeholder="방문 목적을 입력하세요" class="form-input"/>
+                        <ValidationMessage For="@(() => Model.Purpose)" class="validation-message"/>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">방문 장소 <span class="text-red-500">*</span></label>
+                        <InputText @bind-Value="Model.VisitLocation" placeholder="방문 장소를 입력하세요" class="form-input"/>
+                        <ValidationMessage For="@(() => Model.VisitLocation)" class="validation-message"/>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="form-group">
+                            <label class="form-label">방문 시작일시 <span class="text-red-500">*</span></label>
+                            <InputDate Type="InputDateType.DateTimeLocal" @bind-Value="Model.StartVisitDate" class="form-input"/>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">방문 종료일시 <span class="text-red-500">*</span></label>
+                            <InputDate Type="InputDateType.DateTimeLocal" @bind-Value="Model.EndVisitDate" class="form-input"/>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-between">
+                    <a href="/visit/start" class="btn btn-secondary">취소</a>
+                    <button type="submit" disabled="@IsLoading" class="btn btn-primary px-8">
+                        @(IsLoading ? "처리 중..." : "신청 완료")
+                    </button>
+                </div>
+            </EditForm>
+        }
+    </div>
+</div>

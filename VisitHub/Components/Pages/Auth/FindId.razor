@@ -1,0 +1,39 @@
+@page "/find-id"
+@layout AuthLayout
+
+<PageTitle>아이디 찾기 - VisitHub</PageTitle>
+
+<div>
+    <h2 class="text-2xl font-bold text-slate-900 mb-1">아이디 찾기</h2>
+    <p class="text-sm text-slate-500 mb-7">이메일 인증 후 아이디를 확인할 수 있습니다.</p>
+
+    @if (!IsFound)
+    {
+        @* 이메일 인증 단계 *@
+        <div class="form-group">
+            <EmailVerificationBox PurposeCode="FIND_ID" OnVerified="OnEmailVerified"/>
+        </div>
+    }
+    else
+    {
+        @* 아이디 표시 단계 *@
+        <div class="p-5 bg-slate-50 border border-slate-200 rounded-xl text-center">
+            <p class="text-sm text-slate-500 mb-2">회원님의 아이디는</p>
+            <p class="text-2xl font-bold text-slate-900 tracking-wider">@MaskedLoginId</p>
+            <p class="text-xs text-slate-400 mt-2">입니다.</p>
+        </div>
+
+        <div class="flex gap-3 mt-6">
+            <a href="/login" class="btn btn-primary flex-1 justify-center py-2.5">
+                로그인하기
+            </a>
+            <a href="/reset-password" class="btn btn-secondary flex-1 justify-center py-2.5">
+                비밀번호 재설정
+            </a>
+        </div>
+    }
+
+    <p class="text-center text-sm text-slate-500 mt-5">
+        <a href="/login" class="text-blue-600 hover:underline">로그인으로 돌아가기</a>
+    </p>
+</div>
