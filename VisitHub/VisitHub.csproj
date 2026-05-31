@@ -7,6 +7,10 @@
         <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
     </PropertyGroup>
 
+    <Target Name="BuildTailwind" BeforeTargets="Build">
+        <Exec Command="npm run css:build" WorkingDirectory="$(MSBuildProjectDirectory)" />
+    </Target>
+
     <ItemGroup>
       <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.8">
         <PrivateAssets>all</PrivateAssets>

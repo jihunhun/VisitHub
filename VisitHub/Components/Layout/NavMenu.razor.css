@@ -18,10 +18,17 @@
 .top-row {
     min-height: 3.5rem;
     background-color: rgba(0,0,0,0.4);
+    display: flex;
+    align-items: center;
+    position: relative;
 }
 
 .navbar-brand {
     font-size: 1.1rem;
+    color: white;
+    text-decoration: none;
+    font-weight: 600;
+    padding-left: 0.75rem;
 }
 
 .bi {
@@ -69,6 +76,7 @@
         align-items: center;
         line-height: 3rem;
         width: 100%;
+        text-decoration: none;
     }
 
 .nav-item ::deep a.active {
@@ -95,10 +103,7 @@
     }
 
     .nav-scrollable {
-        /* Never collapse the sidebar for wide screens */
         display: block;
-
-        /* Allow sidebar to scroll for tall menus */
         height: calc(100vh - 3.5rem);
         overflow-y: auto;
     }
