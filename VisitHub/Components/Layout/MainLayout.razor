@@ -1,4 +1,5 @@
-﻿@inherits LayoutComponentBase
+﻿@* .razor 컴포넌트의 기본 클래스의 상속을 다른 클래스로 교체 *@
+@inherits LayoutComponentBase
 
 @* 로그인 후 관리 시스템용 레이아웃.
    좌측 고정 Sidebar(256px) + 우측 TopBar + Body 구조. *@
@@ -38,8 +39,8 @@
                                 @(auth.User.Identity?.Name?.Substring(0, 1) ?? "U")
                             </div>
                             <div class="text-sm">
-                                <p class="font-medium text-slate-800">@auth.User.Identity?.Name</p>
-                                <p class="text-xs text-slate-500">@GetGradeName(auth.User.FindFirst("GradeCode")?.Value)</p>
+                                <p class="font-medium text-slate-800 mb-0">@auth.User.Identity?.Name</p>
+                                <p class="text-xs text-slate-500 mt-0">@GetGradeName(auth.User.FindFirst("GradeCode")?.Value)</p>
                             </div>
                         </div>
                         @* 구분선 *@

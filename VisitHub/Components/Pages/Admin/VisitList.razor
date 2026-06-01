@@ -23,7 +23,7 @@
     <div class="flex flex-col sm:flex-row gap-3">
 
         @* 상태 필터 *@
-        <select @bind="StatusFilter" class="form-input sm:w-40">
+        <select @bind="StatusFilter" class="form-input sm:basis-1/4 sm:flex-none">
             <option value="ALL">전체 상태</option>
             <option value="PENDING">승인 대기</option>
             <option value="APPROVED">승인 완료</option>
@@ -33,7 +33,7 @@
         </select>
 
         @* 키워드 검색 *@
-        <div class="flex gap-2 flex-1">
+        <div class="flex gap-2 sm:basis-3/4 sm:flex-none">
             <input type="text"
                    @bind="Keyword"
                    @bind:event="oninput"
