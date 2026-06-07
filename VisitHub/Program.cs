@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using CryptoManager.Extensions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -12,6 +13,9 @@ using VisitHub.Infrastructure.Data.UnitOfWork;
 using VisitHub.Services.Mock;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// 암호화 패키지(CryptoManger 설정)
+builder.Services.AddCryptoManager(builder.Configuration["CryptoSettings:Key"]!);
 
 // Blazor Server + 인터랙티브 서버 렌더링 활성화
 builder.Services.AddRazorComponents()
@@ -44,13 +48,7 @@ builder.Services.AddAuthorization();
 // AuthorizeView, [Authorize] 어트리뷰트 모두 이 서비스 기반으로 동작
 builder.Services.AddCascadingAuthenticationState();
 
-// Mock 인증 상태 프로바이더 (실제 Cookie 없이 메모리 내 로그인 상태 관리)
-// 구체 타입으로도 등록: Login, MainLayout 등에서 직접 주입하기 위해 필요
-// 실제 배포 시 이 두 줄을 실제 AuthStateProvider로 교체
-//builder.Services.AddScoped<MockAuthStateProvider>();
-//builder.Services.AddScoped<AuthenticationStateProvider>(sp =>
-//    sp.GetRequiredService<MockAuthStateProvider>());
-
+// Cookie 인증 상태 프로바이더 (로그인 상태 관리)
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CookieAuthStateProvider>();
 builder.Services.AddScoped<AuthenticationStateProvider>(sp =>
