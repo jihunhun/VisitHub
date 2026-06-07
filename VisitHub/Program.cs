@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -45,9 +47,14 @@ builder.Services.AddCascadingAuthenticationState();
 // Mock 인증 상태 프로바이더 (실제 Cookie 없이 메모리 내 로그인 상태 관리)
 // 구체 타입으로도 등록: Login, MainLayout 등에서 직접 주입하기 위해 필요
 // 실제 배포 시 이 두 줄을 실제 AuthStateProvider로 교체
-builder.Services.AddScoped<MockAuthStateProvider>();
+//builder.Services.AddScoped<MockAuthStateProvider>();
+//builder.Services.AddScoped<AuthenticationStateProvider>(sp =>
+//    sp.GetRequiredService<MockAuthStateProvider>());
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<CookieAuthStateProvider>();
 builder.Services.AddScoped<AuthenticationStateProvider>(sp =>
-    sp.GetRequiredService<MockAuthStateProvider>());
+    sp.GetRequiredService<CookieAuthStateProvider>()); 
 
 // ─── Mock 서비스 ───────────────────────────────────────────────────────────────
 // 백엔드 미완성 단계에서 정적 in-memory 데이터로 UI 동작 확인
@@ -72,6 +79,36 @@ app.UseHttpsRedirection();
 // 인증/인가 미들웨어 (UseRouting 이후, UseEndpoints 이전에 위치해야 함)
 app.UseAuthentication();
 app.UseAuthorization();
+
+// 쿠키 생성 Minimal API
+app.MapGet("/auth/signin", async (HttpContext httpcontext, int userId, string name, string gradeCode, string email) =>
+{
+    var claims = new List<Claim>
+    {
+        new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+        new Claim(ClaimTypes.Name, name),
+        new Claim(ClaimTypes.Role, gradeCode),
+        new Claim(ClaimTypes.Email, email),
+        new Claim("GradeCode", gradeCode),
+    };
+    
+    var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+    var principal = new ClaimsPrincipal(identity);
+
+    await httpcontext.SignInAsync(
+        CookieAuthenticationDefaults.AuthenticationScheme,
+        principal
+    );
+    
+    return Results.Redirect("/my/visits");
+});
+
+// 쿠키 삭제 Minimal API
+app.MapGet("/auth/signout", async (HttpContext httpcontext) =>
+{
+    await httpcontext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    return Results.Redirect("/Home");
+});
 
 app.UseAntiforgery();
 

@@ -9,7 +9,6 @@ namespace VisitHub.Components.Pages.Auth;
 public partial class Login
 {
     [Inject] private IMockAuthService AuthService { get; set; } = default!;
-    [Inject] private MockAuthStateProvider AuthStateProvider { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
 
     [Parameter]
@@ -29,19 +28,15 @@ public partial class Login
 
         if (result.IsSuccess && result.User != null)
         {
-            // 1. 인증 상태 업데이트
-            await AuthStateProvider.SignInAsync(
-                result.User.UserId,
-                result.User.Name,
-                result.User.GradeCode,
-                result.User.Email);
-
-            // 2. 상태 변경이 Blazor 렌더링 파이프라인에 전파되도록 대기
-            await Task.Yield();
-
-            // 3. ReturnUrl이 있으면 해당 경로로, 없으면 내 방문 목록으로 이동
-            var target = !string.IsNullOrEmpty(ReturnUrl) ? ReturnUrl : "/my/visits";
-            Navigation.NavigateTo(target, replace: true);
+            // 인증 상태 업데이트 (EscapeDataString)
+            Navigation.NavigateTo(
+                $"/auth/signin" +
+                $"?userId={result.User.UserId}" +
+                $"&name={Uri.EscapeDataString(result.User.Name)}" +
+                $"&gradeCode={Uri.EscapeDataString(result.User.GradeCode)}" +
+                $"&email={Uri.EscapeDataString(result.User.Email)}",
+                forceLoad: true
+            );
         }
         else
         {
