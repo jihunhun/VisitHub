@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using CryptoManager.Cryptography.Interfaces;
 using CryptoManager.Extensions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -9,6 +10,7 @@ using VisitHub.Components;
 using VisitHub.Domains.Users;
 using VisitHub.Infrastructure.Data;
 using VisitHub.Infrastructure.Data.BaseRepositoris;
+using VisitHub.Infrastructure.Data.Entities;
 using VisitHub.Infrastructure.Data.UnitOfWork;
 using VisitHub.Services.Mock;
 
@@ -107,6 +109,24 @@ app.MapGet("/auth/signout", async (HttpContext httpcontext) =>
     await httpcontext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
     return Results.Redirect("/Home");
 });
+
+using var scope = app.Services.CreateScope();
+var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+var hashProvider = scope.ServiceProvider.GetRequiredService<IHashProvider>();
+
+if (!db.Users.Any())
+{
+    db.Users.Add(new User
+    {
+        LoginId = "admin",
+        PasswordHash = hashProvider.ComputeHash("admin"),
+        Name = "시스템관리자",
+        GradeId = 1,
+        IsActive = true,
+        InsertDate = DateTime.Now
+    });
+    await db.SaveChangesAsync();
+}
 
 app.UseAntiforgery();
 

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using VisitHub.Auth;
+using VisitHub.Domains.Users;
 using VisitHub.Models;
 using VisitHub.Services.Mock;
 
@@ -8,7 +9,7 @@ namespace VisitHub.Components.Pages.Auth;
 /// <summary>Login 페이지 code-behind</summary>
 public partial class Login
 {
-    [Inject] private IMockAuthService AuthService { get; set; } = default!;
+    [Inject] private IUserService AuthService { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
 
     [Parameter]
