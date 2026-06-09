@@ -5,7 +5,21 @@ namespace VisitHub.Domains.Users;
 
 public interface IUserService
 {
-    Task RegisterUserAsync(User user);
     /// <summary>아이디/비밀번호 검증 후 로그인 결과 반환</summary>
     Task<LoginResult> ValidateLoginAsync(string loginId, string password);
+    
+    /// <summary>아이디 중복 여부 확인</summary>
+    Task<bool> IsLoginIdDuplicateAsync(string loginId);
+
+    /// <summary>이메일 중복 여부 확인</summary>
+    Task<bool> IsEmailDuplicateAsync(string email);
+    
+    /// <summary>회원가입 처리 (일반 유저)</summary>
+    Task<bool> SignupAsync(SignupModel model);
+
+    /// <summary>이메일로 로그인 ID 조회</summary>
+    Task<string?> FindLoginID(string email);
+
+    /// <summary>유저 패스워드 변경</summary>
+    Task UpdateUserPassword(string email, string password);
 }

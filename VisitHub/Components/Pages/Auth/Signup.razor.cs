@@ -1,13 +1,13 @@
 using Microsoft.AspNetCore.Components;
+using VisitHub.Domains.Users;
 using VisitHub.Models;
-using VisitHub.Services.Mock;
 
 namespace VisitHub.Components.Pages.Auth;
 
 /// <summary>Signup 페이지 code-behind</summary>
 public partial class Signup
 {
-    [Inject] private IMockAuthService AuthService { get; set; } = default!;
+    [Inject] private IUserService UserService { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
 
     private SignupModel Model { get; set; } = new();
@@ -24,7 +24,7 @@ public partial class Signup
     {
         if (string.IsNullOrWhiteSpace(Model.LoginId)) return;
 
-        var isDuplicate = await AuthService.IsLoginIdDuplicateAsync(Model.LoginId);
+        var isDuplicate = await UserService.IsLoginIdDuplicateAsync(Model.LoginId);
         IsLoginIdAvailable = !isDuplicate;
         LoginIdChecked = true;
     }
@@ -51,16 +51,32 @@ public partial class Signup
         IsLoading = true;
         ErrorMessage = null;
 
-        var success = await AuthService.SignupAsync(Model);
+        try
+        {
+            var success = await UserService.SignupAsync(Model);
 
-        if (success)
-        {
-            // 회원가입 성공 후 로그인 페이지로 이동
-            Navigation.NavigateTo("/login");
+            if (success)
+            {
+                // 회원가입 성공 후 로그인 페이지로 이동
+                Navigation.NavigateTo("/login");
+            }
+            else
+            {
+                ErrorMessage = "회원가입에 실패했습니다. 다시 시도해주세요.";
+            }
         }
-        else
+        catch (InvalidOperationException ex)
         {
-            ErrorMessage = "회원가입에 실패했습니다. 다시 시도해주세요.";
+            // service에서 throw한 예외
+            ErrorMessage = ex.Message;
+        }
+        catch (Exception)
+        {
+            // 예상치 못한 예외
+            ErrorMessage = "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해주세요.";
+        }
+        finally
+        {
             IsLoading = false;
         }
     }

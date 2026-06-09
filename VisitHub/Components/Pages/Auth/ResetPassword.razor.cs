@@ -1,29 +1,50 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Components;
+using VisitHub.Domains.Users;
 
 namespace VisitHub.Components.Pages.Auth;
 
 /// <summary>ResetPassword 페이지 code-behind</summary>
 public partial class ResetPassword
 {
+    [Inject] private IUserService userService { get; set; } = default!;
+    
     private bool EmailVerified { get; set; }
     private bool IsCompleted { get; set; }
     private bool IsLoading { get; set; }
+    private string? ErrorMessage { get; set; }
     private ResetPasswordModel PasswordModel { get; set; } = new();
+
+    private string _verifiedEmail = string.Empty;
 
     private void OnEmailVerified(string email)
     {
         EmailVerified = true;
+        _verifiedEmail = email;
     }
 
     private async Task HandleResetAsync()
     {
         IsLoading = true;
-
-        // Mock: 500ms 지연으로 API 호출 시뮬레이션
-        await Task.Delay(500);
-
-        IsCompleted = true;
-        IsLoading = false;
+        ErrorMessage = null;
+        try
+        {
+            // 이메일로 유저 검색 후 패스워드 업데이트
+            await userService.UpdateUserPassword(_verifiedEmail, PasswordModel.NewPassword);
+            IsCompleted = true;
+        }
+        catch (InvalidOperationException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        catch (Exception)
+        {
+            ErrorMessage = "비밀번호 변경 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
     }
 
     /// <summary>새 비밀번호 입력 모델</summary>

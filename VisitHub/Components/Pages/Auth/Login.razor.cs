@@ -9,7 +9,7 @@ namespace VisitHub.Components.Pages.Auth;
 /// <summary>Login 페이지 code-behind</summary>
 public partial class Login
 {
-    [Inject] private IUserService AuthService { get; set; } = default!;
+    [Inject] private IUserService UserService { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
 
     [Parameter]
@@ -25,7 +25,7 @@ public partial class Login
         IsLoading = true;
         ErrorMessage = null;
 
-        var result = await AuthService.ValidateLoginAsync(Model.LoginId, Model.Password);
+        var result = await UserService.ValidateLoginAsync(Model.LoginId, Model.Password);
 
         if (result.IsSuccess && result.User != null)
         {
