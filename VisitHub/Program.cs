@@ -13,6 +13,7 @@ using VisitHub.Infrastructure.Data.BaseRepositoris;
 using VisitHub.Infrastructure.Data.Entities;
 using VisitHub.Infrastructure.Data.UnitOfWork;
 using VisitHub.Services.Mock;
+using Resend;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -29,9 +30,18 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("Default"));
 });
 
-// 기존 도메인 서비스 (실제 DB 연동 시 사용)
+// RESEND 패키지 등록
+builder.Services.AddOptions();
+builder.Services.AddHttpClient<ResendClient>();
+builder.Services.Configure<ResendClientOptions>( o =>
+{
+    o.ApiToken = builder.Configuration["Resend:ApiToken"]!;
+} );
+
+// 기존 도메인 서비스 
 builder.Services.AddTransient<IUnitOfWork, UnitOfWork>();
 builder.Services.AddTransient<IUserService, UserService>();
+builder.Services.AddTransient<IResend, ResendClient>();
 
 // ─── 인증/인가 ────────────────────────────────────────────────────────────────
 // Cookie 인증 스키마 등록 (실제 배포 시 Cookie 기반으로 전환)

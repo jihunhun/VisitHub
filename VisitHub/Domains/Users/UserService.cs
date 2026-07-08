@@ -8,6 +8,8 @@ namespace VisitHub.Domains.Users;
 
 public class UserService : IUserService
 {
+    #region 의존성 주입
+    
     private readonly IUnitOfWork _db;
     private readonly IHashProvider _hashProvider;
 
@@ -16,6 +18,10 @@ public class UserService : IUserService
         _db = db;
         _hashProvider = hashProvider;
     }
+    
+    #endregion
+
+    #region 로그인
     
     /// <summary>
     /// 로그인 정보 검증
@@ -91,7 +97,7 @@ public class UserService : IUserService
     public async Task<bool> IsEmailDuplicateAsync(string email)
     {
         var exists = await _db.Users.Query()
-            .AnyAsync(u => u.Email.Equals(email, StringComparison.OrdinalIgnoreCase));
+            .AnyAsync(u => u.Email == email);
         
         return exists;
     }
@@ -142,10 +148,10 @@ public class UserService : IUserService
     /// </summary>
     /// <param name="email"></param>
     /// <returns></returns>
-    public async Task<string?> FindLoginID(string email)
+    public async Task<string?> FindLoginId(string email)
     {
         var loginId = await _db.Users.Query()
-            .Where(u => u.Email.Equals(email, StringComparison.OrdinalIgnoreCase))
+            .Where(u => u.Email == email)
             .Select(u => u.LoginId)
             .FirstOrDefaultAsync();
         
@@ -164,7 +170,7 @@ public class UserService : IUserService
         try
         {
             var user = await _db.Users.Query()
-                .FirstOrDefaultAsync(u => u.Email.Equals(email, StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefaultAsync(u => u.Email == email);
 
             if (user is null)
             {
@@ -190,4 +196,164 @@ public class UserService : IUserService
             throw new InvalidOperationException("비밀번호 변경 중 알 수 없는 오류가 발생했습니다.", ex);
         }
     }
+    
+    #endregion
+
+    #region 유저 관리
+    
+    /// <summary>
+    /// 유저 조회
+    /// </summary>
+    /// <param name="keyword"></param>
+    /// <returns></returns>
+    public async Task<List<User>> GetAllUsersAsync(string? keyword = null)
+    {
+        var users = _db.Users.Query().AsQueryable();
+        
+        if (!string.IsNullOrEmpty(keyword))
+        {
+            users = _db.Users.Query().
+                Where(u =>
+                u.Name.Contains(keyword) ||
+                u.LoginId.Contains(keyword) ||
+                u.Email.Contains(keyword));
+        }
+        
+        return await users.ToListAsync();
+    }
+    
+    /// <summary>
+    /// 특정 유저 조회
+    /// </summary>
+    /// <param name="userId"></param>
+    /// <returns></returns>
+    public async Task<User?> GetUserByIdAsync(int userId)
+    {
+        return await _db.Users.FindAsync(userId);
+    }
+    
+    
+    /// <summary>
+    /// 유저 등급 변경
+    /// </summary>
+    /// <param name="userId"></param>
+    /// <param name="newGradeCode"></param>
+    /// <returns></returns>
+    /// <exception cref="InvalidOperationException"></exception>
+    public async Task<bool> ChangeGradeAsync(int userId, string newGradeCode)
+    {
+        try
+        {
+            User? user = await _db.Users.FindAsync(userId);
+            if (user is null) return false;
+
+            var gradeId = await _db.Grades.Query()
+                .Where(g => g.GradeCode == newGradeCode)
+                .Select(g => (int?)g.GradeId)
+                .FirstOrDefaultAsync();
+
+            if (gradeId is null) return false;
+
+            user.GradeId = gradeId.Value;
+            _db.Users.Update(user);
+            await _db.SaveChangesAsync();
+
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            throw;
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException("등급 변경 중 오류가 발생했습니다.", ex);
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException("등급 변경 중 알 수 없는 오류가 발생했습니다.", ex);
+        }
+    }
+    
+    /// <summary>
+    /// 유저 상태 변경
+    /// </summary>
+    /// <param name="userId"></param>
+    /// <returns></returns>
+    /// <exception cref="InvalidOperationException"></exception>
+    public async Task<bool> ToggleActiveAsync(int userId)
+    {
+        try
+        {
+            User? user = await _db.Users.FindAsync(userId);
+            if (user is null) return false;
+
+            user.IsActive = !user.IsActive;
+            _db.Users.Update(user);
+            await _db.SaveChangesAsync();
+
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            throw;
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException("상태 변경 중 오류가 발생했습니다.", ex);
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException("상태 변경 중 알 수 없는 오류가 발생했습니다.", ex);
+        }
+    }
+    
+    /// <summary>
+    /// 유저 비밀번호 초기화
+    /// </summary>
+    /// <param name="userId"></param>
+    /// <returns></returns>
+    /// <exception cref="InvalidOperationException"></exception>
+    public async Task<bool> ResetPasswordAsync(int userId)
+    {
+        try
+        {
+            var user = await _db.Users.FindAsync(userId);
+            if (user is null) return false;
+            
+            user?.PasswordHash = _hashProvider.ComputeHash("1234");
+            user?.PasswordChangeDate = DateTime.Now;
+            
+            _db.Users.Update(user);
+            await _db.SaveChangesAsync();
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            throw;
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException("비밀번호 초기화 중 오류가 발생했습니다.", ex);
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException("비밀번호 초기화 중 알 수 없는 오류가 발생했습니다.", ex);
+        }
+    }
+
+    /// <summary>
+    /// 최고관리자와 관리자 등급 유저만 조회
+    /// </summary>
+    /// <returns></returns>
+    public async Task<List<User>> GetAdminCandidatesAsync()
+    {
+        var candidates = await _db.Users.Query()
+            .Include(u => u.Grade)
+            .Where(u => u.IsActive && (u.Grade.GradeCode == "ADMIN" || u.Grade.GradeCode == "SYSTEM_ADMIN"))
+            .ToListAsync();
+        
+        return candidates;
+    }
+    
+    #endregion
 }

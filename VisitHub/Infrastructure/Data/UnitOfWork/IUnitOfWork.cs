@@ -1,3 +1,4 @@
+using VisitHub.Domains.Email;
 using VisitHub.Domains.Grades;
 using VisitHub.Domains.Users;
 
@@ -7,6 +8,7 @@ public interface IUnitOfWork : IDisposable
 {
     IUserRepository Users { get; }
     IGradeRepository Grades { get; }
+    IEmailRepository Emails { get; }
     
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

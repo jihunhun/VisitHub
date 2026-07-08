@@ -18,7 +18,7 @@ public partial class FindId
     private async Task OnEmailVerified(string email)
     {
         // 이메일로 사용자 찾기
-        var loginId = await UserService.FindLoginID(email);
+        var loginId = await UserService.FindLoginId(email);
 
         if (!string.IsNullOrEmpty(loginId))
         {

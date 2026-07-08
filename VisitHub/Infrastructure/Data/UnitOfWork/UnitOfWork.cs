@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VisitHub.Domains.Email;
 using VisitHub.Domains.Grades;
 using VisitHub.Domains.Users;
 
@@ -11,6 +12,7 @@ public class UnitOfWork : IUnitOfWork
     
     private IUserRepository? _userRepository;
     private IGradeRepository? _gradeRepository;
+    private IEmailRepository? _emailRepository;
 
     public UnitOfWork(IDbContextFactory<AppDbContext> factory)
     {
@@ -26,5 +28,8 @@ public class UnitOfWork : IUnitOfWork
         => _userRepository ??= new UserRepository(_db);
 
     public IGradeRepository Grades
-            => _gradeRepository ??= new GradeRepository(_db);
+        => _gradeRepository ??= new GradeRepository(_db);
+    
+    public IEmailRepository Emails
+        => _emailRepository ??= new EmailRepository(_db);
 }
