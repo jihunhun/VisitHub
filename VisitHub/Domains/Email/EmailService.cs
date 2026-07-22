@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using CryptoManager.Cryptography.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Resend;
@@ -20,7 +21,7 @@ public class EmailService : IEmailService
     }
 
     /// <summary>
-    /// 이메일 인증코드 전송 템플릿
+    /// 이메일 인증코드 전송 템플릿 (Outbox 테이블에 발신 기록 저장)
     /// </summary>
     /// <param name="toEmail"></param>
     /// <param name="code"></param>
@@ -32,12 +33,46 @@ public class EmailService : IEmailService
         message.Subject = "이메일 인증 코드";
         message.HtmlBody = $"<p>인증 코드: <strong>{code}</strong></p>";
 
-        await _resend.EmailSendAsync(message);
+        var outbox = new EmailOutbox()
+        {
+            ToEmail = toEmail,
+            TemplateCode = "VERIFICATION",
+            Subject = message.Subject,
+            StatusCode = "QUEUED",
+            CreatedAt = DateTime.UtcNow,
+        };
+
+        try
+        {
+            var response = await _resend.EmailSendAsync(message);
+            outbox.ResendMessageId = response.Content.ToString();
+            outbox.StatusCode = "SENT";
+            outbox.SentAt = DateTime.UtcNow;
+        }
+        catch (Exception ex)
+        {
+            outbox.StatusCode = "FAILED";
+            outbox.ErrorMessage = ex.Message;
+            throw;
+        }
+        finally
+        {
+            try
+            {
+                await _db.EmailOutboxes.AddAsync(outbox);
+                await _db.SaveChangesAsync();
+            }
+            catch
+            {
+                // Outbox 기록 실패는 무시 (로깅만 하거나 그냥 넘김)
+            }
+        }
     }
     
     /// <summary>
     /// 이메일 인증 코드 생성
     /// </summary>
+    /// <param name="email"></param>
     /// <param name="userId"></param>
     /// <param name="purpose"></param>
     /// <param name="visitReserveId"></param>
@@ -46,11 +81,6 @@ public class EmailService : IEmailService
     {
         try
         {
-            if (userId is null && visitReserveId is null)
-            {
-                throw new InvalidOperationException("인증코드를 생성할 수 없습니다.");
-            }
-
             string verifyCode = CreatVerifyCode();
 
             var emailVerify = new EmailVerification()
@@ -59,7 +89,7 @@ public class EmailService : IEmailService
                 Email =  email,
                 PurposeCode = purpose.ToString(),
                 TokenHash = _hashProvider.ComputeHash(verifyCode),
-                ExpiresAt =  DateTime.Now.AddMinutes(5),
+                ExpiresAt =  DateTime.UtcNow.AddMinutes(5),
                 VisitReserveId = visitReserveId ?? null,
             };
             
@@ -82,19 +112,27 @@ public class EmailService : IEmailService
     /// </summary>
     /// <param name="email"></param>
     /// <param name="code"></param>
+    /// <param name="purposeCode"></param>
     /// <returns></returns>
-    public async Task<bool> VerifycationCodeAsync(string email, string code)
+    public async Task<bool> VerifycationCodeAsync(string email, string code, EmailPurposeCode purposeCode)
     {
-        var hashCode = await _db.Emails.Query()
-            .Where(e => e.Email == email)
-            .Select(e => e.TokenHash)
+        var data = await _db.Emails.Query()
+            .Where(e => e.Email == email && e.PurposeCode == purposeCode.ToString() 
+                                         && e.UsedAt == null && e.ExpiresAt > DateTime.UtcNow)
+            .OrderByDescending(e => e.ExpiresAt)
             .FirstOrDefaultAsync();
 
-        if (!_hashProvider.VerifyHash(hashCode, code ?? string.Empty))
+        if (data is null) return false;
+        
+        if (!_hashProvider.VerifyHash(code ?? string.Empty, data.TokenHash))
         {
             return false;
         }
-
+        
+        data.UsedAt = DateTime.UtcNow;
+        _db.Emails.Update(data);
+        await _db.SaveChangesAsync();
+        
         return true;
     }
 
@@ -104,13 +142,10 @@ public class EmailService : IEmailService
     /// <returns></returns>
     private string CreatVerifyCode()
     {
-        string verifyCode = string.Empty;
-        Random rnd = new Random();
-
-        for (int i = 0; i < 6; i++)
-        {
-            verifyCode += rnd.Next(0, 9).ToString();
-        }
+        var bytes = new byte[6];
+        RandomNumberGenerator.Fill(bytes);
+        string verifyCode = string.Concat(bytes.Select(b => (b % 10).ToString()));
+        
         return verifyCode;
     }
 }

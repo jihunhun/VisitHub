@@ -9,6 +9,7 @@ public interface IUnitOfWork : IDisposable
     IUserRepository Users { get; }
     IGradeRepository Grades { get; }
     IEmailRepository Emails { get; }
+    IEmailOutboxRepository EmailOutboxes { get; }
     
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -14,6 +14,7 @@ using VisitHub.Infrastructure.Data.Entities;
 using VisitHub.Infrastructure.Data.UnitOfWork;
 using VisitHub.Services.Mock;
 using Resend;
+using VisitHub.Domains.Email;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,7 +25,7 @@ builder.Services.AddCryptoManager(builder.Configuration["CryptoSettings:Key"]!);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-// EF Core: DB 연결 (Mock 단계에서는 실제 DB 없어도 앱 구동 가능)
+// EF Core: DB 연결
 builder.Services.AddDbContextFactory<AppDbContext>(options =>
 {
     options.UseSqlServer(builder.Configuration.GetConnectionString("Default"));
@@ -42,6 +43,7 @@ builder.Services.Configure<ResendClientOptions>( o =>
 builder.Services.AddTransient<IUnitOfWork, UnitOfWork>();
 builder.Services.AddTransient<IUserService, UserService>();
 builder.Services.AddTransient<IResend, ResendClient>();
+builder.Services.AddTransient<IEmailService, EmailService>();
 
 // ─── 인증/인가 ────────────────────────────────────────────────────────────────
 // Cookie 인증 스키마 등록 (실제 배포 시 Cookie 기반으로 전환)

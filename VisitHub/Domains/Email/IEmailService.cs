@@ -24,6 +24,7 @@ public interface IEmailService
     /// </summary>
     /// <param name="email"></param>
     /// <param name="code"></param>
+    /// <param name="purposeCode"></param>
     /// <returns></returns>
-    Task<bool> VerifycationCodeAsync(string email, string code);
+    Task<bool> VerifycationCodeAsync(string email, string code, EmailPurposeCode purposeCode);
 }
