@@ -1,4 +1,5 @@
 @page "/signup"
+@using VisitHub.Domains.Email
 @layout AuthLayout
 
 <PageTitle>회원가입 - VisitHub</PageTitle>
@@ -73,7 +74,7 @@
         @* 이메일 인증 *@
         <div class="form-group">
             <label class="form-label">이메일 <span class="text-red-500">*</span></label>
-            <EmailVerificationBox PurposeCode="SIGNUP" OnVerified="OnEmailVerified"/>
+            <EmailVerificationBox PurposeCode="EmailPurposeCode.Signup" OnVerified="OnEmailVerified"/>
             @if (!Model.EmailVerified && IsSubmitAttempted)
             {
                 <p class="validation-message">이메일 인증을 완료해주세요.</p>

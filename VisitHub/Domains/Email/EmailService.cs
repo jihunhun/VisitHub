@@ -20,6 +20,12 @@ public class EmailService : IEmailService
         _hashProvider = hashProvider;
     }
 
+    public async Task SendCodeAsync(string email, EmailPurposeCode purpose, int? userId = null, int? visitReserveId = null)
+    {
+        var code = await CreateVerificationCodeAsync(email, purpose, userId, visitReserveId);
+        await SendVerificationCodeAsync(email, code);
+    }
+
     /// <summary>
     /// 이메일 인증코드 전송 템플릿 (Outbox 테이블에 발신 기록 저장)
     /// </summary>

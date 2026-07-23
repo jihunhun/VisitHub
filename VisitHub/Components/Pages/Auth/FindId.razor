@@ -1,4 +1,5 @@
 @page "/find-id"
+@using VisitHub.Domains.Email
 @layout AuthLayout
 
 <PageTitle>아이디 찾기 - VisitHub</PageTitle>
@@ -11,7 +12,7 @@
     {
         @* 이메일 인증 단계 *@
         <div class="form-group">
-            <EmailVerificationBox PurposeCode="FIND_ID" OnVerified="OnEmailVerified"/>
+            <EmailVerificationBox PurposeCode="EmailPurposeCode.FindId" OnVerified="OnEmailVerified"/>
         </div>
     }
     else

@@ -3,6 +3,16 @@ namespace VisitHub.Domains.Email;
 public interface IEmailService
 {
     /// <summary>
+    /// 이메일 인증코드 생성 및 전송
+    /// </summary>
+    /// <param name="email"></param>
+    /// <param name="purpose"></param>
+    /// <param name="userId"></param>
+    /// <param name="visitReserveId"></param>
+    /// <returns></returns>
+    Task SendCodeAsync(string email, EmailPurposeCode purpose, int? userId = null, int? visitReserveId = null);
+    
+    /// <summary>
     /// 이메일 인증코드 전송 템플릿
     /// </summary>
     /// <param name="toEmail"></param>

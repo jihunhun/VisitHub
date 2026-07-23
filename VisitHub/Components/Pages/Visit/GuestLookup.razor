@@ -1,4 +1,5 @@
 @page "/visit/guest/lookup"
+@using VisitHub.Domains.Email
 @layout PublicLayout
 
 <PageTitle>비회원 신청 조회 - VisitHub</PageTitle>
@@ -21,7 +22,7 @@
         {
             @* 이메일 인증 단계 *@
             <div class="card p-6">
-                <EmailVerificationBox PurposeCode="GUEST_ACCESS"
+                <EmailVerificationBox PurposeCode="EmailPurposeCode.GuestAccess"
                                       InitialEmail="@InitialEmail"
                                       OnVerified="OnEmailVerified"/>
             </div>
