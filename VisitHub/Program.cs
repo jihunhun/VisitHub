@@ -15,6 +15,7 @@ using VisitHub.Infrastructure.Data.UnitOfWork;
 using VisitHub.Services.Mock;
 using Resend;
 using VisitHub.Domains.Email;
+using VisitHub.Endpoints;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -92,35 +93,7 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// 쿠키 생성 Minimal API
-app.MapGet("/auth/signin", async (HttpContext httpcontext, int userId, string name, string gradeCode, string email) =>
-{
-    var claims = new List<Claim>
-    {
-        new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
-        new Claim(ClaimTypes.Name, name),
-        new Claim(ClaimTypes.Role, gradeCode),
-        new Claim(ClaimTypes.Email, email),
-        new Claim("GradeCode", gradeCode),
-    };
-    
-    var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-    var principal = new ClaimsPrincipal(identity);
-
-    await httpcontext.SignInAsync(
-        CookieAuthenticationDefaults.AuthenticationScheme,
-        principal
-    );
-    
-    return Results.Redirect("/my/visits");
-});
-
-// 쿠키 삭제 Minimal API
-app.MapGet("/auth/signout", async (HttpContext httpcontext) =>
-{
-    await httpcontext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-    return Results.Redirect("/Home");
-});
+app.MapAuthEndpoints();
 
 using var scope = app.Services.CreateScope();
 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

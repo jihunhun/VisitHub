@@ -14,6 +14,7 @@ public class UnitOfWork : IUnitOfWork
     private IGradeRepository? _gradeRepository;
     private IEmailRepository? _emailRepository;
     private IEmailOutboxRepository? _emailOutboxRepository;
+    private IUserSessionRepository? _userSessionRepository;
 
     public UnitOfWork(IDbContextFactory<AppDbContext> factory)
     {
@@ -36,4 +37,7 @@ public class UnitOfWork : IUnitOfWork
     
     public IEmailOutboxRepository EmailOutboxes
         => _emailOutboxRepository ??= new EmailOutboxRepository(_db);
+    
+    public IUserSessionRepository UserSessions
+        => _userSessionRepository ??= new UserSessionRepository(_db);
 }

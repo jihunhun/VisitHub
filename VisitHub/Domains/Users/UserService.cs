@@ -155,7 +155,7 @@ public class UserService : IUserService
             .Select(u => u.LoginId)
             .FirstOrDefaultAsync();
         
-        return loginId ?? string.Empty;
+        return loginId;
     }
 
     /// <summary>
@@ -176,7 +176,12 @@ public class UserService : IUserService
             {
                 throw new InvalidOperationException("해당 이메일로 가입된 계정이 없습니다.");
             }
-            
+
+            if (!user.IsActive)
+            {
+                throw new InvalidOperationException("비활성화된 계정입니다. 관리자에게 문의하세요.");
+            }
+
             user.PasswordHash = _hashProvider.ComputeHash(password);
             user.PasswordChangeDate = DateTime.Now;
 
