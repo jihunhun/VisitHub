@@ -125,7 +125,7 @@ public class UserService : IUserService
                 GradeId = grade?.GradeId ?? 1,
                 EmailVerified = model.EmailVerified,
                 IsActive = true,
-                InsertDate = DateTime.Now,
+                InsertDate = DateTime.UtcNow,
                 BirthDate = model.BirthDate
             };
 
@@ -210,10 +210,11 @@ public class UserService : IUserService
     /// 유저 조회
     /// </summary>
     /// <param name="keyword"></param>
+    /// <param name="adminOnly"></param>
     /// <returns></returns>
-    public async Task<List<User>> GetAllUsersAsync(string? keyword = null)
+    public async Task<List<User>> GetAllUsersAsync(string? keyword = null, bool adminOnly = false)
     {
-        var users = _db.Users.Query().AsQueryable();
+        var users = _db.Users.Query().Include(u=>u.Grade).AsQueryable();
         
         if (!string.IsNullOrEmpty(keyword))
         {
@@ -222,6 +223,13 @@ public class UserService : IUserService
                 u.Name.Contains(keyword) ||
                 u.LoginId.Contains(keyword) ||
                 u.Email.Contains(keyword));
+        }
+
+        if (adminOnly)
+        {
+            users = users.Where(u => 
+                u.IsActive && 
+                (u.Grade.GradeCode == "ADMIN" || u.Grade.GradeCode == "SYSTEM_ADMIN"));
         }
         
         return await users.ToListAsync();
@@ -325,8 +333,8 @@ public class UserService : IUserService
             var user = await _db.Users.FindAsync(userId);
             if (user is null) return false;
             
-            user?.PasswordHash = _hashProvider.ComputeHash("1234");
-            user?.PasswordChangeDate = DateTime.Now;
+            user.PasswordHash = _hashProvider.ComputeHash("1234");
+            user.PasswordChangeDate = DateTime.UtcNow;
             
             _db.Users.Update(user);
             await _db.SaveChangesAsync();
@@ -344,20 +352,6 @@ public class UserService : IUserService
         {
             throw new InvalidOperationException("비밀번호 초기화 중 알 수 없는 오류가 발생했습니다.", ex);
         }
-    }
-
-    /// <summary>
-    /// 최고관리자와 관리자 등급 유저만 조회
-    /// </summary>
-    /// <returns></returns>
-    public async Task<List<User>> GetAdminCandidatesAsync()
-    {
-        var candidates = await _db.Users.Query()
-            .Include(u => u.Grade)
-            .Where(u => u.IsActive && (u.Grade.GradeCode == "ADMIN" || u.Grade.GradeCode == "SYSTEM_ADMIN"))
-            .ToListAsync();
-        
-        return candidates;
     }
     
     #endregion

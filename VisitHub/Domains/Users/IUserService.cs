@@ -24,7 +24,7 @@ public interface IUserService
     Task UpdateUserPassword(string email, string password);
 
     /// <summary>유저 조회</summary>
-    Task<List<User>> GetAllUsersAsync(string? keyword = null);
+    Task<List<User>> GetAllUsersAsync(string? keyword = null, bool adminOnly = false);
 
     /// <summary>특정 유저 조회</summary>
     Task<User?> GetUserByIdAsync(int userId);
@@ -34,4 +34,7 @@ public interface IUserService
 
     /// <summary>유저 상태 변경</summary>
     Task<bool> ToggleActiveAsync(int userId);
+    
+    /// <summary>비밀번호 초기화</summary>
+    Task<bool> ResetPasswordAsync(int userId);
 }

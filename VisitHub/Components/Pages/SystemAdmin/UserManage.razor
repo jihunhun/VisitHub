@@ -1,4 +1,5 @@
 @page "/system/users"
+@using VisitHub.Infrastructure.Data.Entities
 @attribute [Authorize(Roles = "SYSTEM_ADMIN")]
 
 <PageTitle>유저 관리 - VisitHub</PageTitle>
@@ -54,84 +55,95 @@
     <div class="overflow-x-auto">
         <table class="data-table">
             <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>아이디</th>
-                    <th>이름</th>
-                    <th>이메일</th>
-                    <th>연락처</th>
-                    <th>등급</th>
-                    <th>인증</th>
-                    <th>상태</th>
-                    <th>마지막 로그인</th>
-                    <th class="text-right">작업</th>
-                </tr>
+            <tr>
+                <th>ID</th>
+                <th>아이디</th>
+                <th>이름</th>
+                <th>이메일</th>
+                <th>연락처</th>
+                <th>등급</th>
+                <th>인증</th>
+                <th>상태</th>
+                <th>마지막 로그인</th>
+                <th class="text-right">작업</th>
+            </tr>
             </thead>
             <tbody>
-                @if (!Users.Any())
+            @if (!Users.Any())
+            {
+                <tr>
+                    <td colspan="10" class="text-center py-12 text-slate-400">데이터가 없습니다.</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var user in PagedUsers)
                 {
-                    <tr>
-                        <td colspan="10" class="text-center py-12 text-slate-400">데이터가 없습니다.</td>
+                    var u = user;
+                    <tr class="@(!u.IsActive ? "opacity-50" : "")">
+                        <td class="text-xs font-mono text-slate-400">@u.UserId</td>
+                        <td class="font-medium text-slate-800">@u.LoginId</td>
+                        <td>@u.Name</td>
+                        <td class="text-sm">@u.Email</td>
+                        <td class="text-sm">@(u.Mobile ?? "-")</td>
+                        <td>
+                            <select @onchange="e => OnGradeSelectChange(u, e.Value?.ToString())"
+                                    class="text-xs border border-slate-200 rounded px-2 py-1 text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-300">
+                                <option value="USER" selected="@(u.Grade.GradeCode == "USER")">일반 유저</option>
+                                <option value="ADMIN" selected="@(u.Grade.GradeCode == "ADMIN")">관리자</option>
+                                <option value="SYSTEM_ADMIN" selected="@(u.Grade.GradeCode == "SYSTEM_ADMIN")">최고 관리자</option>
+                            </select>
+                        </td>
+                        <td>
+                            @if (u.EmailVerified)
+                            {
+                                <span class="status-badge status-approved">인증됨</span>
+                            }
+                            else
+                            {
+                                <span class="status-badge status-rejected">미인증</span>
+                            }
+                        </td>
+                        <td>
+                            @if (u.IsActive)
+                            {
+                                <span class="status-badge status-approved">활성</span>
+                            }
+                            else
+                            {
+                                <span class="status-badge status-cancelled">비활성</span>
+                            }
+                        </td>
+                        <td class="text-xs text-slate-400">@(u.LastLoginAt?.ToString("MM/dd HH:mm") ?? "-")</td>
+                        <td>
+                            <div class="flex justify-end gap-1">
+                                <button @onclick="() => OpenToggleDialog(u)"
+                                        class="@(u.IsActive ? "px-2 py-1 text-xs rounded border border-red-200 text-red-600 hover:bg-red-50" : "px-2 py-1 text-xs rounded border border-emerald-200 text-emerald-600 hover:bg-emerald-50") transition-colors">
+                                    @(u.IsActive ? "비활성화" : "활성화")
+                                </button>
+                                <button @onclick="() => OpenResetPwDialog(u)"
+                                        class="px-2 py-1 text-xs rounded border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors">
+                                    PW초기화
+                                </button>
+                            </div>
+                        </td>
                     </tr>
                 }
-                else
-                {
-                    @foreach (var user in PagedUsers)
-                    {
-                        var u = user;
-                        <tr class="@(!u.IsActive ? "opacity-50" : "")">
-                            <td class="text-xs font-mono text-slate-400">@u.UserId</td>
-                            <td class="font-medium text-slate-800">@u.LoginId</td>
-                            <td>@u.Name</td>
-                            <td class="text-sm">@u.Email</td>
-                            <td class="text-sm">@(u.Mobile ?? "-")</td>
-                            <td>
-                                <select @onchange="e => OnGradeSelectChange(u, e.Value?.ToString())"
-                                        class="text-xs border border-slate-200 rounded px-2 py-1 text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-300">
-                                    <option value="USER" selected="@(u.GradeCode == "USER")">일반 유저</option>
-                                    <option value="ADMIN" selected="@(u.GradeCode == "ADMIN")">관리자</option>
-                                    <option value="SYSTEM_ADMIN" selected="@(u.GradeCode == "SYSTEM_ADMIN")">최고 관리자</option>
-                                </select>
-                            </td>
-                            <td>
-                                @if (u.EmailVerified)
-                                {
-                                    <span class="status-badge status-approved">인증됨</span>
-                                }
-                                else
-                                {
-                                    <span class="status-badge status-rejected">미인증</span>
-                                }
-                            </td>
-                            <td>
-                                @if (u.IsActive)
-                                {
-                                    <span class="status-badge status-approved">활성</span>
-                                }
-                                else
-                                {
-                                    <span class="status-badge status-cancelled">비활성</span>
-                                }
-                            </td>
-                            <td class="text-xs text-slate-400">@(u.LastLoginAt?.ToString("MM/dd HH:mm") ?? "-")</td>
-                            <td>
-                                <div class="flex justify-end gap-1">
-                                    <button @onclick="() => OpenToggleDialog(u)"
-                                            class="@(u.IsActive ? "px-2 py-1 text-xs rounded border border-red-200 text-red-600 hover:bg-red-50" : "px-2 py-1 text-xs rounded border border-emerald-200 text-emerald-600 hover:bg-emerald-50") transition-colors">
-                                        @(u.IsActive ? "비활성화" : "활성화")
-                                    </button>
-                                    <button @onclick="() => OpenResetPwDialog(u)"
-                                            class="px-2 py-1 text-xs rounded border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors">
-                                        PW초기화
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                }
+            }
             </tbody>
         </table>
     </div>
+    
+    @* 에러/성공 메시지 *@
+    @if (!string.IsNullOrEmpty(ErrorMessage))
+    {
+        <div class="flex items-center gap-2 p-3 mb-4 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+            <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+            </svg>
+            @ErrorMessage
+        </div>
+    }
 </div>
 
 <Pagination TotalCount="@Users.Count"
