@@ -80,4 +80,11 @@ public partial class Signup
             IsLoading = false;
         }
     }
+    
+    /// <summary>이메일 중복 검사 — EmailVerificationBox에 콜백으로 전달</summary>
+    private async Task<string?> ValidateEmailForSignup(string email)
+    {
+        var isDuplicate = await UserService.IsEmailDuplicateAsync(email);
+        return isDuplicate ? "이미 가입된 이메일입니다." : null;
+    }
 }

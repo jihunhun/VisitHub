@@ -10,6 +10,10 @@ public partial class EmailVerificationBox
 {
     /// <summary>이메일 서비스 의존성</summary>
     [Inject] private IEmailService EmailService { get; set; } = default!;
+    
+    /// <summary>이메일 발송 전 외부에서 주입하는 검증 콜백(null 반환 시 통과, 실패 시 오류 문자열 반환)</summary>
+    [Parameter]
+    public Func<string, Task<string?>>? ValidateEmail { get; set; }
 
     /// <summary>인증 목적 코드 (SIGNUP / FIND_ID / PASSWORD_RESET / GUEST_ACCESS)</summary>
     [Parameter]
@@ -38,7 +42,7 @@ public partial class EmailVerificationBox
             Email = InitialEmail;
     }
 
-    /// <summary>인증 코드 발송 (Mock: 실제 발송 없이 콘솔 출력)</summary>
+    /// <summary>인증 코드 발송</summary>
     private async Task SendCodeAsync()
     {
         if (string.IsNullOrWhiteSpace(Email)) return;
@@ -46,6 +50,18 @@ public partial class EmailVerificationBox
         IsSending = true;
         ErrorMessage = null;
 
+        // 외부 검증 콜백이 있으면 발송 전에 실행
+        if (ValidateEmail is not null)
+        {
+            var validationError = await ValidateEmail(Email);
+            if (validationError is not null)
+            {
+                ErrorMessage = validationError;
+                IsSending = false;
+                return;
+            }
+        }
+        
         try
         {
             await EmailService.SendCodeAsync(Email, PurposeCode);

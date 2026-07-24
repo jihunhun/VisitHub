@@ -74,7 +74,8 @@
         @* 이메일 인증 *@
         <div class="form-group">
             <label class="form-label">이메일 <span class="text-red-500">*</span></label>
-            <EmailVerificationBox PurposeCode="EmailPurposeCode.Signup" OnVerified="OnEmailVerified"/>
+            <EmailVerificationBox PurposeCode="EmailPurposeCode.Signup" OnVerified="OnEmailVerified"
+                                  ValidateEmail="ValidateEmailForSignup"/>
             @if (!Model.EmailVerified && IsSubmitAttempted)
             {
                 <p class="validation-message">이메일 인증을 완료해주세요.</p>
