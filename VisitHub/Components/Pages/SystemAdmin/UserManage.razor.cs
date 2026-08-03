@@ -39,6 +39,8 @@ public partial class UserManage
 
     private ToastNotification _toast = default!;
     private string? ErrorMessage { get; set; }
+    
+    private bool IsLoading  { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -47,9 +49,19 @@ public partial class UserManage
 
     private async Task LoadUsersAsync()
     {
-        Users = await UserService.GetAllUsersAsync(
-            string.IsNullOrWhiteSpace(Keyword) ? null : Keyword);
-        CurrentPage = 1;
+        if (IsLoading) return;
+        
+        IsLoading = true;
+        try
+        {
+            Users = await UserService.GetAllUsersAsync(
+                string.IsNullOrWhiteSpace(Keyword) ? null : Keyword);
+            CurrentPage = 1;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
     }
 
     private async Task HandleKeydownAsync(KeyboardEventArgs e)
@@ -59,7 +71,7 @@ public partial class UserManage
     }
 
     /// <summary>등급 변경 select 변경 시 확인 다이얼로그 표시</summary>
-    private async void OnGradeSelectChange(User user, string? newGrade)
+    private async Task OnGradeSelectChange(User user, string? newGrade)
     {
         if (string.IsNullOrEmpty(newGrade) || newGrade == user.Grade.GradeCode) return;
 

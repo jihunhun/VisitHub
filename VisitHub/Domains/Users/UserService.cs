@@ -218,7 +218,7 @@ public class UserService : IUserService
         
         if (!string.IsNullOrEmpty(keyword))
         {
-            users = _db.Users.Query().
+            users = users.
                 Where(u =>
                 u.Name.Contains(keyword) ||
                 u.LoginId.Contains(keyword) ||
