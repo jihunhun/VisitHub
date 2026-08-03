@@ -37,4 +37,10 @@ public interface IUserService
     
     /// <summary>비밀번호 초기화</summary>
     Task<bool> ResetPasswordAsync(int userId);
+
+    /// <summary>어드민 단일 유저 생성 (이메일 인증 불필요)</summary>
+    Task<bool> AdminCreateUserAsync(AdminCreateUserModel model);
+
+    /// <summary>어드민 일괄 유저 생성, 성공/실패 카운트 반환</summary>
+    Task<(int success, int fail)> AdminBulkCreateUsersAsync(IEnumerable<AdminCreateUserModel> models);
 }

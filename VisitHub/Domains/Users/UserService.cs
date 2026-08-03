@@ -221,8 +221,8 @@ public class UserService : IUserService
             users = users.
                 Where(u =>
                 u.Name.Contains(keyword) ||
-                u.LoginId.Contains(keyword) ||
-                u.Email.Contains(keyword));
+                (u.LoginId != null && u.LoginId.Contains(keyword)) ||
+                (u.Email != null && u.Email.Contains(keyword)));
         }
 
         if (adminOnly)
@@ -353,6 +353,75 @@ public class UserService : IUserService
             throw new InvalidOperationException("비밀번호 초기화 중 알 수 없는 오류가 발생했습니다.", ex);
         }
     }
-    
+
+    #endregion
+
+    #region 어드민 유저 생성
+
+    /// <summary>
+    /// 어드민 단일 유저 생성 (이메일 인증 불필요)
+    /// </summary>
+    public async Task<bool> AdminCreateUserAsync(AdminCreateUserModel model)
+    {
+        try
+        {
+            var grade = await _db.Grades.Query()
+                .FirstOrDefaultAsync(g => g.GradeCode == model.GradeCode)
+                ?? await _db.Grades.Query().FirstOrDefaultAsync(g => g.GradeCode == "USER");
+
+            var password = string.IsNullOrWhiteSpace(model.Password) ? "1234" : model.Password;
+
+            var newUser = new User
+            {
+                LoginId = model.LoginId,
+                PasswordHash = _hashProvider.ComputeHash(password),
+                Name = model.Name,
+                Email = string.IsNullOrWhiteSpace(model.Email) ? null : model.Email,
+                Mobile = string.IsNullOrWhiteSpace(model.Mobile) ? null : model.Mobile,
+                BirthDate = model.BirthDate,
+                GradeId = grade?.GradeId ?? 1,
+                EmailVerified = false,
+                IsActive = true,
+                InsertDate = DateTime.UtcNow,
+                PasswordChangeDate = DateTime.UtcNow
+            };
+
+            await _db.Users.AddAsync(newUser);
+            await _db.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException("유저 생성 중 오류가 발생했습니다.", ex);
+        }
+        catch (Exception ex) when (ex is not InvalidOperationException)
+        {
+            throw new InvalidOperationException("유저 생성 중 알 수 없는 오류가 발생했습니다.", ex);
+        }
+    }
+
+    /// <summary>
+    /// 어드민 일괄 유저 생성
+    /// </summary>
+    public async Task<(int success, int fail)> AdminBulkCreateUsersAsync(IEnumerable<AdminCreateUserModel> models)
+    {
+        int success = 0, fail = 0;
+
+        foreach (var model in models)
+        {
+            try
+            {
+                await AdminCreateUserAsync(model);
+                success++;
+            }
+            catch
+            {
+                fail++;
+            }
+        }
+
+        return (success, fail);
+    }
+
     #endregion
 }

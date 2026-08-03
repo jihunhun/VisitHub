@@ -41,6 +41,7 @@ public partial class UserManage
     private string? ErrorMessage { get; set; }
     
     private bool IsLoading  { get; set; }
+    private bool ShowCreateModal { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -68,6 +69,13 @@ public partial class UserManage
     {
         if (e.Key == "Enter")
             await LoadUsersAsync();
+    }
+
+    private async Task OnUserCreated()
+    {
+        ShowCreateModal = false;
+        await LoadUsersAsync();
+        await _toast.ShowAsync("유저가 성공적으로 생성되었습니다.", ToastType.Success);
     }
 
     /// <summary>등급 변경 select 변경 시 확인 다이얼로그 표시</summary>

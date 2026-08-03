@@ -6,6 +6,11 @@
 
 <ToastNotification @ref="_toast"/>
 
+@* 유저 추가 모달 *@
+<UserCreateModal IsVisible="@ShowCreateModal"
+                 OnCancel="() => ShowCreateModal = false"
+                 OnCreated="OnUserCreated"/>
+
 @* 등급 변경 확인 다이얼로그 *@
 <ConfirmDialog IsVisible="@ShowGradeDialog"
                Title="등급 변경"
@@ -47,6 +52,12 @@
                placeholder="이름, 아이디, 이메일 검색"
                class="form-input flex-1"/>
         <button @onclick="LoadUsersAsync" class="btn btn-primary px-4">검색</button>
+        <button @onclick="() => ShowCreateModal = true" class="btn btn-secondary px-4 flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+            </svg>
+            유저 추가
+        </button>
     </div>
 </div>
 
