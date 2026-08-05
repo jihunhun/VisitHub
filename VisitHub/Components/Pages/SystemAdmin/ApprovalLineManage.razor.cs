@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using VisitHub.Components.Shared;
+using VisitHub.Domains.Users;
 using VisitHub.Models;
 using VisitHub.Services.Mock;
 
@@ -9,7 +10,7 @@ namespace VisitHub.Components.Pages.SystemAdmin;
 public partial class ApprovalLineManage
 {
     [Inject] private IMockApprovalService ApprovalService { get; set; } = default!;
-    [Inject] private IMockUserManageService UserService { get; set; } = default!;
+    [Inject] private IUserService UserService { get; set; } = default!;
 
     // 관리자 후보 목록 (ADMIN 이상 활성 사용자)
     private List<UserDto> AdminCandidates { get; set; } = new();
@@ -29,12 +30,12 @@ public partial class ApprovalLineManage
         string.IsNullOrWhiteSpace(CandidateFilter)
             ? AdminCandidates
             : AdminCandidates.Where(u =>
-                u.Name.Contains(CandidateFilter, StringComparison.OrdinalIgnoreCase) ||
-                u.LoginId.Contains(CandidateFilter, StringComparison.OrdinalIgnoreCase));
+                u.Name.Contains(CandidateFilter) ||
+                u.LoginId.Contains(CandidateFilter));
 
     protected override async Task OnInitializedAsync()
     {
-        AdminCandidates = await UserService.GetAdminCandidatesAsync();
+        AdminCandidates = await UserService.GetAllUsersAsync(null, true);
 
         var lines = await ApprovalService.GetApprovalLinesAsync();
         // 현재 라인의 사용자 정보를 AdminCandidates에서 보완

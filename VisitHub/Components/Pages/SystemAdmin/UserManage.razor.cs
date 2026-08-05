@@ -2,9 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using VisitHub.Components.Shared;
 using VisitHub.Domains.Users;
-using VisitHub.Infrastructure.Data.Entities;
 using VisitHub.Models;
-using VisitHub.Services.Mock;
 
 namespace VisitHub.Components.Pages.SystemAdmin;
 
@@ -13,17 +11,17 @@ public partial class UserManage
 {
     [Inject] private IUserService UserService { get; set; } = default!;
 
-    private List<User> Users { get; set; } = new();
+    private List<UserDto> Users { get; set; } = new();
     private string Keyword { get; set; } = string.Empty;
     private const int PageSize = 8;
     private int CurrentPage { get; set; } = 1;
 
-    private IEnumerable<User> PagedUsers =>
+    private IEnumerable<UserDto> PagedUsers =>
         Users.Skip((CurrentPage - 1) * PageSize).Take(PageSize);
 
     // 등급 변경 다이얼로그
     private bool ShowGradeDialog { get; set; }
-    private User? GradeTargetUser { get; set; }
+    private UserDto? GradeTargetUser { get; set; }
     private string NewGradeCode { get; set; } = string.Empty;
     private string GradeDialogMessage => GradeTargetUser != null
         ? $"{GradeTargetUser.Name}님의 등급을 '{GetGradeName(NewGradeCode)}'(으)로 변경하시겠습니까?"
@@ -31,11 +29,11 @@ public partial class UserManage
 
     // 활성/비활성 다이얼로그
     private bool ShowToggleDialog { get; set; }
-    private User? ToggleTargetUser { get; set; }
+    private UserDto? ToggleTargetUser { get; set; }
 
     // 비밀번호 초기화 다이얼로그
     private bool ShowResetPwDialog { get; set; }
-    private User? ResetPwTargetUser { get; set; }
+    private UserDto? ResetPwTargetUser { get; set; }
 
     private ToastNotification _toast = default!;
     private string? ErrorMessage { get; set; }
@@ -79,31 +77,14 @@ public partial class UserManage
     }
 
     /// <summary>등급 변경 select 변경 시 확인 다이얼로그 표시</summary>
-    private async Task OnGradeSelectChange(User user, string? newGrade)
+    private Task OnGradeSelectChange(UserDto user, string? newGrade)
     {
-        if (string.IsNullOrEmpty(newGrade) || newGrade == user.Grade.GradeCode) return;
+        if (string.IsNullOrEmpty(newGrade) || newGrade == user.GradeCode) return Task.CompletedTask;
 
-        ErrorMessage = null;
-        
-        try
-        {
-            var isSuccess = await UserService.ChangeGradeAsync(user.UserId, newGrade);
-
-            if (isSuccess)
-            {
-                GradeTargetUser = user;
-                NewGradeCode = newGrade;
-                ShowGradeDialog = true;
-            }
-        }
-        catch (InvalidOperationException ex)
-        {
-            ErrorMessage = ex.Message;
-        }
-        catch (Exception)
-        {
-            ErrorMessage = "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해주세요.";
-        }
+        GradeTargetUser = user;
+        NewGradeCode = newGrade;
+        ShowGradeDialog = true;
+        return Task.CompletedTask;
     }
 
     private async Task ConfirmGradeChangeAsync(string? _)
@@ -116,7 +97,7 @@ public partial class UserManage
         await _toast.ShowAsync($"{GradeTargetUser.Name}님의 등급이 변경되었습니다.", ToastType.Success);
     }
 
-    private void OpenToggleDialog(User user)
+    private void OpenToggleDialog(UserDto user)
     {
         ToggleTargetUser = user;
         ShowToggleDialog = true;
@@ -129,11 +110,10 @@ public partial class UserManage
 
         await UserService.ToggleActiveAsync(ToggleTargetUser.UserId);
         await LoadUsersAsync();
-        var msg = ToggleTargetUser.IsActive ? "비활성화" : "활성화"; // 토글 전 상태
         await _toast.ShowAsync($"처리되었습니다.", ToastType.Success);
     }
 
-    private void OpenResetPwDialog(User user)
+    private void OpenResetPwDialog(UserDto user)
     {
         ResetPwTargetUser = user;
         ShowResetPwDialog = true;

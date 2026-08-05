@@ -58,21 +58,7 @@ public class UserService : IUserService
         return new LoginResult
         {
             IsSuccess = true,
-            User = new UserDto
-            {
-                UserId       = user.UserId,
-                LoginId      = user.LoginId ?? string.Empty,
-                Name         = user.Name,
-                Email        = user.Email ?? string.Empty,
-                Mobile       = user.Mobile,
-                GradeCode    = user.Grade?.GradeCode ?? "USER",
-                GradeName    = user.Grade?.GradeName ?? "일반 유저",
-                EmailVerified = user.EmailVerified,
-                IsActive     = user.IsActive,
-                LastLoginAt  = user.LastLoginAt,
-                InsertDate   = user.InsertDate,
-                BirthDate    = user.BirthDate
-            }
+            User = ToUserDto(user)
         };
     }
     
@@ -212,14 +198,13 @@ public class UserService : IUserService
     /// <param name="keyword"></param>
     /// <param name="adminOnly"></param>
     /// <returns></returns>
-    public async Task<List<User>> GetAllUsersAsync(string? keyword = null, bool adminOnly = false)
+    public async Task<List<UserDto>> GetAllUsersAsync(string? keyword = null, bool adminOnly = false)
     {
-        var users = _db.Users.Query().Include(u=>u.Grade).AsQueryable();
+        var users = _db.Users.Query().Include(u => u.Grade).AsNoTracking().AsQueryable();
         
         if (!string.IsNullOrEmpty(keyword))
         {
-            users = users.
-                Where(u =>
+            users = users.Where(u =>
                 u.Name.Contains(keyword) ||
                 (u.LoginId != null && u.LoginId.Contains(keyword)) ||
                 (u.Email != null && u.Email.Contains(keyword)));
@@ -232,7 +217,7 @@ public class UserService : IUserService
                 (u.Grade.GradeCode == "ADMIN" || u.Grade.GradeCode == "SYSTEM_ADMIN"));
         }
         
-        return await users.ToListAsync();
+        return (await users.ToListAsync()).Select(ToUserDto).ToList();
     }
     
     /// <summary>
@@ -240,9 +225,14 @@ public class UserService : IUserService
     /// </summary>
     /// <param name="userId"></param>
     /// <returns></returns>
-    public async Task<User?> GetUserByIdAsync(int userId)
+    public async Task<UserDto?> GetUserByIdAsync(int userId)
     {
-        return await _db.Users.FindAsync(userId);
+        var user = await _db.Users.Query()
+            .Include(u => u.Grade)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.UserId == userId);
+
+        return user is null ? null : ToUserDto(user);
     }
     
     
@@ -422,6 +412,26 @@ public class UserService : IUserService
 
         return (success, fail);
     }
+
+    #endregion
+
+    #region 헬퍼
+
+    private static UserDto ToUserDto(User u) => new()
+    {
+        UserId        = u.UserId,
+        LoginId       = u.LoginId ?? string.Empty,
+        Name          = u.Name,
+        Email         = u.Email ?? string.Empty,
+        Mobile        = u.Mobile,
+        GradeCode     = u.Grade?.GradeCode ?? "USER",
+        GradeName     = u.Grade?.GradeName ?? "일반 유저",
+        EmailVerified = u.EmailVerified,
+        IsActive      = u.IsActive,
+        LastLoginAt   = u.LastLoginAt,
+        InsertDate    = u.InsertDate,
+        BirthDate     = u.BirthDate
+    };
 
     #endregion
 }

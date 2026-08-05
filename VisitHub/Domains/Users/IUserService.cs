@@ -1,4 +1,3 @@
-using VisitHub.Infrastructure.Data.Entities;
 using VisitHub.Models;
 
 namespace VisitHub.Domains.Users;
@@ -24,10 +23,10 @@ public interface IUserService
     Task UpdateUserPassword(string email, string password);
 
     /// <summary>유저 조회</summary>
-    Task<List<User>> GetAllUsersAsync(string? keyword = null, bool adminOnly = false);
+    Task<List<UserDto>> GetAllUsersAsync(string? keyword = null, bool adminOnly = false);
 
     /// <summary>특정 유저 조회</summary>
-    Task<User?> GetUserByIdAsync(int userId);
+    Task<UserDto?> GetUserByIdAsync(int userId);
 
     /// <summary>유저 등급 변경</summary>
     Task<bool> ChangeGradeAsync(int userId, string newGradeCode);
