@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using VisitHub.Components.Shared;
+using VisitHub.Domains.ApprovalLines;
 using VisitHub.Domains.Users;
 using VisitHub.Models;
 using VisitHub.Services.Mock;
@@ -9,7 +10,7 @@ namespace VisitHub.Components.Pages.SystemAdmin;
 /// <summary>결재라인 관리 페이지 code-behind (SYSTEM_ADMIN 전용)</summary>
 public partial class ApprovalLineManage
 {
-    [Inject] private IMockApprovalService ApprovalService { get; set; } = default!;
+    [Inject] private IApprovalLineService ApprovalService { get; set; } = default!;
     [Inject] private IUserService UserService { get; set; } = default!;
 
     // 관리자 후보 목록 (ADMIN 이상 활성 사용자)
@@ -41,6 +42,7 @@ public partial class ApprovalLineManage
         // 현재 라인의 사용자 정보를 AdminCandidates에서 보완
         CurrentLines = lines.Select(l =>
         {
+            // 유저 리스트에서 결재라인에 포함된 유저 찾기
             var user = AdminCandidates.FirstOrDefault(u => u.UserId == l.UserId);
             return new ApprovalLineDto
             {

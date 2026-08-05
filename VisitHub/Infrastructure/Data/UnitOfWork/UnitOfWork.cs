@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VisitHub.Domains.ApprovalLines;
 using VisitHub.Domains.Email;
 using VisitHub.Domains.Grades;
 using VisitHub.Domains.Users;
@@ -15,6 +16,7 @@ public class UnitOfWork : IUnitOfWork
     private IEmailRepository? _emailRepository;
     private IEmailOutboxRepository? _emailOutboxRepository;
     private IUserSessionRepository? _userSessionRepository;
+    private IApprovalLineRespository? _approvalLineRespository;
 
     public UnitOfWork(IDbContextFactory<AppDbContext> factory)
     {
@@ -40,4 +42,7 @@ public class UnitOfWork : IUnitOfWork
     
     public IUserSessionRepository UserSessions
         => _userSessionRepository ??= new UserSessionRepository(_db);
+    
+    public IApprovalLineRespository ApprovalLines
+        => _approvalLineRespository ??= new ApprovalLineRepository(_db);
 }
