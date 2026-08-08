@@ -3,6 +3,7 @@ using VisitHub.Domains.ApprovalLines;
 using VisitHub.Domains.Email;
 using VisitHub.Domains.Grades;
 using VisitHub.Domains.Users;
+using VisitHub.Domains.Visit;
 
 namespace VisitHub.Infrastructure.Data.UnitOfWork;
 
@@ -17,6 +18,11 @@ public class UnitOfWork : IUnitOfWork
     private IEmailOutboxRepository? _emailOutboxRepository;
     private IUserSessionRepository? _userSessionRepository;
     private IApprovalLineRespository? _approvalLineRespository;
+    private IVisitorRepository? _visitorRepository;
+    private IVisitReserveRepository? _visitReserveRepository;
+    private IVisitorTypeRepository? _visitorTypeRepository;
+    private IVisitReserveVisitorRepository? _visitReserveVisitorRepository;
+    private IVisitApprovalRepository? _visitApprovalRepository;
 
     public UnitOfWork(IDbContextFactory<AppDbContext> factory)
     {
@@ -45,4 +51,19 @@ public class UnitOfWork : IUnitOfWork
     
     public IApprovalLineRespository ApprovalLines
         => _approvalLineRespository ??= new ApprovalLineRepository(_db);
+    
+    public IVisitorRepository Visitors
+        => _visitorRepository ??= new VisitorRepository(_db);
+    
+    public IVisitReserveRepository VisitReserve
+        => _visitReserveRepository ??= new VisitReserveRepository(_db);
+    
+    public IVisitorTypeRepository VisitorTypes
+        => _visitorTypeRepository ??= new VisitorTypeRepository(_db);
+    
+    public IVisitReserveVisitorRepository VisitReserveVisitors
+        => _visitReserveVisitorRepository ??= new VisitReserveVisitorRepository(_db);
+    
+    public IVisitApprovalRepository VisitApprovals
+        => _visitApprovalRepository ??= new VisitApprovalRepository(_db);
 }

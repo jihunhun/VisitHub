@@ -86,7 +86,7 @@
                             }
                             방문자 @(idx + 1)
                         </span>
-                        @if (Model.Visitors.Count > 1)
+                        @if (Model.Visitors.Count > 1 && idx > 0)
                         {
                             <button type="button" @onclick="() => RemoveVisitor(idx)"
                                     class="text-xs text-red-500 hover:text-red-700">
@@ -100,19 +100,22 @@
                             <label class="form-label text-xs">이름 *</label>
                             <InputText @bind-Value="Model.Visitors[idx].Name"
                                        placeholder="방문자 이름"
-                                       class="form-input"/>
+                                       class="form-input"
+                                       disabled="@(idx == 0 && IsLoggedIn)"/>
                         </div>
                         <div class="form-group mb-0">
                             <label class="form-label text-xs">연락처 *</label>
                             <InputText @bind-Value="Model.Visitors[idx].Mobile"
                                        placeholder="010-0000-0000"
-                                       class="form-input"/>
+                                       class="form-input"
+                                       disabled="@(idx == 0 && IsLoggedIn)"/>
                         </div>
                         <div class="form-group mb-0">
                             <label class="form-label text-xs">이메일 *</label>
                             <InputText type="email" @bind-Value="Model.Visitors[idx].Email"
                                        placeholder="visitor@email.com"
-                                       class="form-input"/>
+                                       class="form-input"
+                                       disabled="@(idx == 0 && IsLoggedIn)"/>
                         </div>
                         <div class="form-group mb-0">
                             <label class="form-label text-xs">방문자 유형</label>

@@ -11,5 +11,5 @@ public partial class VisitorType
 
     public bool IsActive { get; set; }
 
-    public virtual ICollection<Visitor> Visitors { get; set; } = new List<Visitor>();
+    public virtual ICollection<VisitReserveVisitor> VisitReserveVisitors { get; set; } = new List<VisitReserveVisitor>();
 }

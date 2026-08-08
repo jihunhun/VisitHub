@@ -1,0 +1,18 @@
+using VisitHub.Models;
+
+namespace VisitHub.Domains.Visit;
+
+public interface IVisitService
+{
+    /// <summary>방문 유형 조회</summary>
+    Task<List<VisitorTypeDto>> GetVisitorTypesAsync();
+
+    /// <summary>최근 방문신청 정보 조회</summary>
+    Task<VisitReserveDto?> GetVisitDetailAsync(int visitReserveId);
+
+    /// <summary>방문 신청 생성 (DRAFT 또는 PENDING/APPROVED)</summary>
+    Task<int> CreateVisitAsync(VisitApplyModel model, int? applicantUserId, string statusCode);
+
+    /// <summary>기존 방문 신청 수정 (DRAFT → DRAFT 또는 DRAFT → PENDING)</summary>
+    Task UpdateVisitAsync(int visitReserveId, VisitApplyModel model, string statusCode);
+}

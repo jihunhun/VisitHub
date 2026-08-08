@@ -91,8 +91,8 @@ public class MockVisitService : IMockVisitService
                 : model.Visitors.FirstOrDefault()?.Name,
             Purpose = model.Purpose,
             VisitLocation = model.VisitLocation,
-            StartVisitDate = model.StartVisitDate!.Value,
-            EndVisitDate = model.EndVisitDate!.Value,
+            StartVisitDate = model.StartVisitDate,
+            EndVisitDate = model.EndVisitDate,
             StatusCode = finalStatus,
             CurrentApprovalStep = finalStatus == "PENDING" ? 1 : 0,
             RequiredApprovalCount = approvalLines.Count,
@@ -130,8 +130,8 @@ public class MockVisitService : IMockVisitService
 
         visit.Purpose = model.Purpose;
         visit.VisitLocation = model.VisitLocation;
-        visit.StartVisitDate = model.StartVisitDate!.Value;
-        visit.EndVisitDate = model.EndVisitDate!.Value;
+        visit.StartVisitDate = model.StartVisitDate;
+        visit.EndVisitDate = model.EndVisitDate;
         visit.StatusCode = statusCode;
 
         return Task.FromResult(true);

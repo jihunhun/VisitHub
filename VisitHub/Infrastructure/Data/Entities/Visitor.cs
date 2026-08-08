@@ -9,8 +9,6 @@ public partial class Visitor
 
     public int? UserId { get; set; }
 
-    public int VisitorTypeId { get; set; }
-
     public string Name { get; set; } = null!;
 
     public DateOnly? BirthDate { get; set; }
@@ -28,6 +26,4 @@ public partial class Visitor
     public virtual User? User { get; set; }
 
     public virtual ICollection<VisitReserveVisitor> VisitReserveVisitors { get; set; } = new List<VisitReserveVisitor>();
-
-    public virtual VisitorType VisitorType { get; set; } = null!;
 }

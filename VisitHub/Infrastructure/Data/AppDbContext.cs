@@ -287,6 +287,7 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.VisitReserveVisitorId).HasColumnName("VisitReserveVisitorID");
             entity.Property(e => e.VisitReserveId).HasColumnName("VisitReserveID");
             entity.Property(e => e.VisitorId).HasColumnName("VisitorID");
+            entity.Property(e => e.VisitorTypeId).HasColumnName("VisitorTypeID");
 
             entity.HasOne(d => d.VisitReserve).WithMany(p => p.VisitReserveVisitors)
                 .HasForeignKey(d => d.VisitReserveId)
@@ -296,6 +297,11 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(d => d.VisitorId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_VisitReserveVisitor_Visitor");
+
+            entity.HasOne(d => d.VisitorType).WithMany(p => p.VisitReserveVisitors)
+                .HasForeignKey(d => d.VisitorTypeId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_VisitReserveVisitor_VisitorType");
         });
 
         modelBuilder.Entity<Visitor>(entity =>
@@ -318,16 +324,10 @@ public partial class AppDbContext : DbContext
                 .HasMaxLength(45)
                 .HasColumnName("UpdateIP");
             entity.Property(e => e.UserId).HasColumnName("UserID");
-            entity.Property(e => e.VisitorTypeId).HasColumnName("VisitorTypeID");
 
             entity.HasOne(d => d.User).WithOne(p => p.Visitor)
                 .HasForeignKey<Visitor>(d => d.UserId)
                 .HasConstraintName("FK_Visitor_User");
-
-            entity.HasOne(d => d.VisitorType).WithMany(p => p.Visitors)
-                .HasForeignKey(d => d.VisitorTypeId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_Visitor_VisitorType");
         });
 
         modelBuilder.Entity<VisitorType>(entity =>

@@ -14,10 +14,10 @@ public class VisitApplyModel
     public string VisitLocation { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "방문 시작일을 선택해주세요.")]
-    public DateTime? StartVisitDate { get; set; }
+    public DateTime StartVisitDate { get; set; }
 
     [Required(ErrorMessage = "방문 종료일을 선택해주세요.")]
-    public DateTime? EndVisitDate { get; set; }
+    public DateTime EndVisitDate { get; set; }
 
     /// <summary>방문자 목록 (최소 1명 이상)</summary>
     public List<VisitorInputModel> Visitors { get; set; } = new() { new VisitorInputModel() };

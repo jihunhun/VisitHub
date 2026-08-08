@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Components.Authorization;
 using System.Security.Claims;
 using VisitHub.Auth;
 using VisitHub.Components.Shared;
+using VisitHub.Domains.Users;
+using VisitHub.Domains.Visit;
 using VisitHub.Models;
 using VisitHub.Services.Mock;
 
@@ -14,7 +16,8 @@ namespace VisitHub.Components.Pages.Visit;
 /// </summary>
 public partial class VisitApply
 {
-    [Inject] private IMockVisitService VisitService { get; set; } = default!;
+    [Inject] private IVisitService VisitService { get; set; } = default!;
+    [Inject] private IUserService UserService { get; set; } = default!;
     [Inject] private AuthenticationStateProvider AuthProvider { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
 
@@ -26,10 +29,27 @@ public partial class VisitApply
     private VisitApplyModel Model { get; set; } = new();
     private List<VisitorTypeDto> VisitorTypes { get; set; } = new();
     private bool IsLoading { get; set; }
+    private bool IsLoggedIn { get; set; }
+    
     private ToastNotification _toast = default!;
 
     protected override async Task OnInitializedAsync()
     {
+        // 유저정보 자동 입력
+        var userId =  await GetCurrentUserIdAsync();
+        IsLoggedIn = userId.HasValue;
+        
+        if (userId.HasValue)
+        {
+            var user = await UserService.GetUserByIdAsync(userId.Value);
+            if (user != null)
+            {
+                Model.Visitors[0].Name = user.Name;
+                Model.Visitors[0].Email = user.Email;
+                Model.Visitors[0].Mobile = user.Mobile ?? string.Empty;
+            }
+        }
+        
         // 방문자 유형 목록 로드
         VisitorTypes = await VisitService.GetVisitorTypesAsync();
 
@@ -57,7 +77,7 @@ public partial class VisitApply
     /// <summary>방문자 행 삭제 (최소 1명 유지)</summary>
     private void RemoveVisitor(int index)
     {
-        if (Model.Visitors.Count > 1)
+        if (Model.Visitors.Count > 1 && index > 0)
             Model.Visitors.RemoveAt(index);
     }
 

@@ -1,6 +1,6 @@
 namespace VisitHub.Models;
 
-/// <summary>Mock 서비스에서 사용하는 사용자 정보 DTO</summary>
+/// <summary>서비스에서 사용하는 사용자 정보 DTO</summary>
 public class UserDto
 {
     public int UserId { get; set; }
@@ -17,7 +17,7 @@ public class UserDto
     public DateOnly? BirthDate { get; set; }
 }
 
-/// <summary>Mock 서비스에서 사용하는 방문 신청 정보 DTO</summary>
+/// <summary>서비스에서 사용하는 방문 신청 정보 DTO</summary>
 public class VisitReserveDto
 {
     public int VisitReserveId { get; set; }
