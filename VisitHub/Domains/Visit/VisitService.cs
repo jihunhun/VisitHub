@@ -38,6 +38,8 @@ public class VisitService : IVisitService
     {
         var visitReserve = await _db.VisitReserve.Query()
             .FirstOrDefaultAsync(r => r.VisitReserveId == visitReserveId);
+        
+        if (visitReserve == null) return null;
 
         var result = new VisitReserveDto()
         {
@@ -64,7 +66,7 @@ public class VisitService : IVisitService
             var finalStatus = statusCode == "DRAFT" ? "DRAFT" : (approvalLines.Any() ? "PENDING" : "APPROVED");
 
             // 1. Visitor 생성
-            var visitorEntitys = new List<Visitor>();
+            var visitorEntities = new List<Visitor>();
 
             foreach (var (v, i) in model.Visitors.Select((v, i) => (v, i)))
             {
@@ -72,11 +74,14 @@ public class VisitService : IVisitService
 
                 if (applicantUserId != null && i == 0)
                 {
-                    visitor = await _db.Visitors.Query()
+                    var existing = await _db.Visitors.Query()
                         .Where(v => v.UserId == applicantUserId)
                         .FirstOrDefaultAsync();
-
-                    if (visitor == null)
+                    if (existing != null)
+                    {
+                        visitor = existing; // 재사용, AddAsync 호출 안 함
+                    }
+                    else
                     {
                         visitor = new Visitor
                         {
@@ -86,28 +91,36 @@ public class VisitService : IVisitService
                             BirthDate = v.BirthDate,
                             InsertDate = DateTime.UtcNow,
                         };
-
-                        await _db.Visitors.AddAsync(visitor); // context에 추가만
+                        await _db.Visitors.AddAsync(visitor); // 신규일 때만
                     }
-
-                    visitorEntitys.Add(visitor);
                 }
                 else
                 {
-                    visitor = new Visitor
+                    var existing = await _db.Visitors.Query()
+                        .Where(vi => vi.Email == v.Email && vi.Name == v.Name)
+                        .FirstOrDefaultAsync();
+                    
+                    if (existing != null)
                     {
-                        Name = v.Name,
-                        Email = v.Email,
-                        Mobile = v.Mobile,
-                        BirthDate = v.BirthDate,
-                        InsertDate = DateTime.UtcNow,
-                    };
-
-                    await _db.Visitors.AddAsync(visitor); // context에 추가만
-                    visitorEntitys.Add(visitor);
+                        visitor = existing; // 재사용
+                    }
+                    else
+                    {
+                        visitor = new Visitor
+                        {
+                            Name = v.Name,
+                            Email = v.Email,
+                            Mobile = v.Mobile,
+                            BirthDate = v.BirthDate,
+                            InsertDate = DateTime.UtcNow,
+                        };
+                        await _db.Visitors.AddAsync(visitor); // 신규일 때만
+                    }
                 }
+                
+                visitorEntities.Add(visitor);
             }
-
+            
             // 2. VisitReserve 생성
             var visitReserve = new VisitReserve()
             {
@@ -120,8 +133,8 @@ public class VisitService : IVisitService
                 GuestName = applicantUserId == null ? model.Visitors[0].Name : null,
                 GuestEmail = applicantUserId == null ? model.Visitors[0].Email : null,
                 GuestMobile = applicantUserId == null ? model.Visitors[0].Mobile : null,
-                GuestAccessTokenHash = applicantUserId == null ? _hashProvider.ComputeHash(CreateToken()) : null,
-                GuestTokenExpiresAt = applicantUserId == null ? model.StartVisitDate.Date.AddDays(-1) : null,
+                GuestAccessTokenHash = (applicantUserId == null && statusCode == "PENDING") ? _hashProvider.ComputeHash(CreateToken()) : null,
+                GuestTokenExpiresAt = (applicantUserId == null && statusCode == "PENDING") ? model.StartVisitDate.Date.AddDays(-1) : null,
                 CurrentApprovalStep = finalStatus == "PENDING" ? 1 : 0,
                 RequiredApprovalCount = approvalLines.Count,
                 InsertDate = DateTime.UtcNow,
@@ -130,7 +143,7 @@ public class VisitService : IVisitService
             await _db.VisitReserve.AddAsync(visitReserve); // context에 추가만
 
             // 3. VisitReserveVisitor 생성
-            foreach (var (v, i) in visitorEntitys.Select((v, i) => (v, i)))
+            foreach (var (v, i) in visitorEntities.Select((v, i) => (v, i)))
             {
                 var vrv = new VisitReserveVisitor()
                 {
@@ -142,9 +155,7 @@ public class VisitService : IVisitService
                 };
 
                 await _db.VisitReserveVisitors.AddAsync(vrv); // context에 추가만
-            }
-
-            ;
+            };
 
             // 4. VisitApproval 생성
             if (finalStatus == "PENDING")
@@ -178,9 +189,156 @@ public class VisitService : IVisitService
         }
     }
 
-    public Task UpdateVisitAsync(int visitReserveId, VisitApplyModel model, string statusCode)
+    public async Task UpdateVisitAsync(int visitReserveId, VisitApplyModel model, string statusCode)
     {
-        return null;
+        try
+        {
+            // 0. 방문신청 조회
+            var vr = await _db.VisitReserve.FindAsync(visitReserveId);
+            var applicantUserId = vr?.ApplicantUserId ?? null;
+
+            // 방문신청 기록이 없거나 DRAFT가 아닌 경우
+            if (vr is not { StatusCode: "DRAFT" })
+            {
+                throw new InvalidOperationException("방문 신청 정보가 존재하지 않습니다.");
+            }
+            
+            // 1. 결재라인 존재 여부에 따라 Status 결정
+            var approvalLines = await _db.ApprovalLines.Query()
+                .Where(a => a.IsActive)
+                .OrderBy(a => a.StepOrder)
+                .ToListAsync();
+
+            // DRAFT 저장 요청이면 그대로 DRAFT, 나머지(PENDING 요청)는 결재라인 유무에 따라 결정
+            var finalStatus = statusCode == "DRAFT" ? "DRAFT" : (approvalLines.Any() ? "PENDING" : "APPROVED");
+
+            // 2. VisitReserve 업데이트
+            vr.Purpose = model.Purpose;
+            vr.VisitLocation = model.VisitLocation;
+            vr.StartVisitDate = model.StartVisitDate;
+            vr.EndVisitDate = model.EndVisitDate;
+            vr.StatusCode = finalStatus;
+            vr.CurrentApprovalStep = finalStatus == "PENDING" ? 1 : 0;
+            vr.RequiredApprovalCount = approvalLines.Count;
+            vr.GuestAccessTokenHash = (applicantUserId == null && finalStatus == "PENDING")
+                ? _hashProvider.ComputeHash(CreateToken())
+                : null;
+            vr.GuestTokenExpiresAt = (applicantUserId == null && finalStatus == "PENDING")
+                ? model.StartVisitDate.Date.AddDays(-1)
+                : null;
+            vr.UpdateDate = DateTime.UtcNow;
+            
+            
+            _db.VisitReserve.Update(vr); // context에 추가만
+
+            // 3. VisitReserveVisitor 삭제
+            var existingVrvs = await _db.VisitReserveVisitors.Query()
+                .Where(v => v.VisitReserveId == visitReserveId)
+                .ToListAsync();
+
+            foreach (var vrv in existingVrvs)
+                _db.VisitReserveVisitors.Delete(vrv);
+
+            // 4. Visitor 생성
+            var visitorEntities = new List<Visitor>();
+
+            foreach (var (v, i) in model.Visitors.Select((v, i) => (v, i)))
+            {
+                Visitor? visitor = null;
+
+                if (applicantUserId != null && i == 0)
+                {
+                    var existing = await _db.Visitors.Query()
+                        .Where(v => v.UserId == applicantUserId)
+                        .FirstOrDefaultAsync();
+                    if (existing != null)
+                    {
+                        visitor = existing; // 재사용, AddAsync 호출 안 함
+                    }
+                    else
+                    {
+                        visitor = new Visitor
+                        {
+                            Name = v.Name,
+                            Email = v.Email,
+                            Mobile = v.Mobile,
+                            BirthDate = v.BirthDate,
+                            InsertDate = DateTime.UtcNow,
+                        };
+                        await _db.Visitors.AddAsync(visitor); // 신규일 때만
+                    }
+                }
+                else
+                {
+                    var existing = await _db.Visitors.Query()
+                        .Where(vi => vi.Email == v.Email && vi.Name == v.Name)
+                        .FirstOrDefaultAsync();
+                    
+                    if (existing != null)
+                    {
+                        visitor = existing; // 재사용
+                    }
+                    else
+                    {
+                        visitor = new Visitor
+                        {
+                            Name = v.Name,
+                            Email = v.Email,
+                            Mobile = v.Mobile,
+                            BirthDate = v.BirthDate,
+                            InsertDate = DateTime.UtcNow,
+                        };
+                        await _db.Visitors.AddAsync(visitor); // 신규일 때만
+                    }
+                }
+                
+                visitorEntities.Add(visitor);
+            }
+            
+            // 5. VisitReserveVisitor 재생성
+            foreach (var (v, i) in visitorEntities.Select((v, i) => (v, i)))
+            {
+                var vrv = new VisitReserveVisitor()
+                {
+                    VisitReserve = vr,
+                    Visitor = v,
+                    VisitorTypeId = model.Visitors[i].VisitorTypeId,
+                    IsPrimary = i == 0,
+                    SortOrder = i + 1,
+                };
+
+                await _db.VisitReserveVisitors.AddAsync(vrv); // context에 추가만
+            };
+            
+            // 6. VisitApproval 생성
+            if (finalStatus == "PENDING")
+            {
+                foreach (var line in approvalLines)
+                {
+                    var vApproval = new VisitApproval()
+                    {
+                        VisitReserve = vr,
+                        StepOrder = line.StepOrder,
+                        ApproverUserId = line.UserId,
+                        DecisionCode = "PENDING",
+                    };
+
+                    await _db.VisitApprovals.AddAsync(vApproval); // context에 추가만
+                }
+            }
+            
+            // 7. 트랜잭션 일괄 처리
+            await _db.SaveChangesAsync();
+            
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException("방문 신청 정보 변경 중 오류가 발생했습니다.", ex);
+        }
+        catch (Exception ex) when (ex is not InvalidOperationException)
+        {
+            throw new InvalidOperationException("방문 신청 정보 변경 중 알 수 없는 오류가 발생했습니다.", ex);
+        }
     }
     
     /// <summary>

@@ -16,6 +16,7 @@ using VisitHub.Services.Mock;
 using Resend;
 using VisitHub.Domains.ApprovalLines;
 using VisitHub.Domains.Email;
+using VisitHub.Domains.Visit;
 using VisitHub.Endpoints;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -47,6 +48,7 @@ builder.Services.AddTransient<IUserService, UserService>();
 builder.Services.AddTransient<IResend, ResendClient>();
 builder.Services.AddTransient<IEmailService, EmailService>();
 builder.Services.AddTransient<IApprovalLineService, ApprovalLineService>();
+builder.Services.AddTransient<IVisitService,  VisitService>();
 
 // ─── 인증/인가 ────────────────────────────────────────────────────────────────
 // Cookie 인증 스키마 등록 (실제 배포 시 Cookie 기반으로 전환)
