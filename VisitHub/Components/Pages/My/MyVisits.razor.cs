@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using System.Security.Claims;
 using VisitHub.Components.Shared;
+using VisitHub.Domains.Visit;
 using VisitHub.Models;
 using VisitHub.Services.Mock;
 
@@ -10,7 +11,7 @@ namespace VisitHub.Components.Pages.My;
 /// <summary>내 신청 조회 페이지 code-behind</summary>
 public partial class MyVisits
 {
-    [Inject] private IMockVisitService VisitService { get; set; } = default!;
+    [Inject] private IVisitService VisitService { get; set; } = default!;
     [Inject] private AuthenticationStateProvider AuthProvider { get; set; } = default!;
 
     // 전체 목록 (DRAFT 제외)

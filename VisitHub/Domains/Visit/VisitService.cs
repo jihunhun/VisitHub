@@ -40,16 +40,24 @@ public class VisitService : IVisitService
             .FirstOrDefaultAsync(r => r.VisitReserveId == visitReserveId);
         
         if (visitReserve == null) return null;
-
-        var result = new VisitReserveDto()
-        {
-            Purpose = visitReserve.Purpose,
-            VisitLocation = visitReserve.VisitLocation,
-            StartVisitDate = visitReserve.StartVisitDate,
-            EndVisitDate = visitReserve.EndVisitDate,
-        };
         
-        return result;
+        return ToVisitRserveDto(visitReserve);
+
+    }
+    
+    /// <summary>
+    /// 내 방문신청 조회
+    /// </summary>
+    /// <param name="userId"></param>
+    /// <returns></returns>
+    public async Task<List<VisitReserveDto>> GetMyVisitsAsync(int userId)
+    {
+        var result = await _db.VisitReserve.Query()
+            .Where(v => v.ApplicantUserId == userId)
+            .OrderByDescending(v => v.InsertDate)
+            .ToListAsync();
+
+        return result.Select(ToVisitRserveDto).ToList();
     }
     
     public async Task<int> CreateVisitAsync(VisitApplyModel model, int? applicantUserId, string statusCode)
@@ -342,12 +350,50 @@ public class VisitService : IVisitService
     }
     
     /// <summary>
+    /// 방문신청 취소
+    /// </summary>
+    /// <param name="visitReserveId"></param>
+    /// <returns></returns>
+    public async Task<bool> CancelVisitAsync(int visitReserveId)
+    {
+        var visit = await _db.VisitReserve.Query()
+            .FirstOrDefaultAsync(v => v.VisitReserveId == visitReserveId);
+        
+        if (visit == null || visit.StatusCode is not ("DRAFT" or "PENDING"))
+            return false;
+
+        visit.StatusCode = "CANCELLED";
+        return true;
+    }
+    
+    /// <summary>
     /// Entity => Dto 변환 메서드
     /// </summary>
     private static VisitorTypeDto ToVisitorTypeDto(VisitorType v) => new()
     {
         VisitorTypeId =  v.VisitorTypeId,
         TypeName = v.VisitorTypeName,
+    };
+
+    private static VisitReserveDto ToVisitRserveDto(VisitReserve v) => new()
+    {
+        VisitReserveId =  v.VisitReserveId,
+        ApplicantUserId =  v.ApplicantUserId,
+        Purpose = v.Purpose,
+        VisitLocation =  v.VisitLocation,
+        StartVisitDate =  v.StartVisitDate,
+        EndVisitDate =   v.EndVisitDate,
+        StatusCode =  v.StatusCode,
+        CurrentApprovalStep = v.CurrentApprovalStep,
+        RequiredApprovalCount =  v.RequiredApprovalCount,
+        ApprovedAt = v.ApprovedAt,
+        RejectedAt  =  v.RejectedAt,
+        RejectReason =  v.RejectReason,
+        CompletedAt =   v.CompletedAt,
+        GuestName =  v.GuestName,
+        GuestEmail = v.GuestEmail,
+        GuestMobile =  v.GuestMobile,
+        InsertDate =  v.InsertDate,
     };
 
     private static string CreateToken()
