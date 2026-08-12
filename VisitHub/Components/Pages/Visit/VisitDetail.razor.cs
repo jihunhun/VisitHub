@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using VisitHub.Domains.Visit;
 using VisitHub.Models;
 using VisitHub.Services.Mock;
 
@@ -7,7 +8,7 @@ namespace VisitHub.Components.Pages.Visit;
 /// <summary>방문 신청 상세 페이지 code-behind</summary>
 public partial class VisitDetail
 {
-    [Inject] private IMockVisitService VisitService { get; set; } = default!;
+    [Inject] private IVisitService VisitService { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
 
     /// <summary>URL 경로 파라미터 (/visits/{VisitReserveId})</summary>

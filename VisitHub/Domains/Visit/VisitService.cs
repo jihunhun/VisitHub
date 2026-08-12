@@ -30,19 +30,51 @@ public class VisitService : IVisitService
     }
     
     /// <summary>
-    /// 최근 방문신청 정보 조회
+    /// 방문신청 정보 조회
     /// </summary>
     /// <param name="visitReserveId"></param>
     /// <returns></returns>
     public async Task<VisitReserveDto?> GetVisitDetailAsync(int visitReserveId)
     {
+        // 1. 방문예약 조회
         var visitReserve = await _db.VisitReserve.Query()
             .FirstOrDefaultAsync(r => r.VisitReserveId == visitReserveId);
         
         if (visitReserve == null) return null;
         
-        return ToVisitRserveDto(visitReserve);
+        // 2. 방문 예약이 존재하면 DTO로 변환
+        var vrDto = ToVisitRserveDto(visitReserve);
+        
+        // 3. 해당 방문예약에 대한 방문자/동행자 조회
+        var vrv = await _db.VisitReserveVisitors.Query()
+            .Where(v => v.VisitReserveId == visitReserveId)
+            .ToListAsync();
 
+        // 4. DTO에 방문자/예약자 추가
+        foreach (var v in vrv)
+        {
+            var visitor = await _db.Visitors.Query()
+                .Where(vi => vi.VisitorId == v.VisitorId).
+                FirstOrDefaultAsync();
+            
+            if (visitor == null) continue;
+            
+            var visitorDto = ToVisitorDto(visitor);
+            
+            var visitorType = await _db.VisitorTypes.FindAsync(v.VisitorTypeId);
+            visitorDto.VisitorTypeName = visitorType.VisitorTypeName;
+            
+            vrDto.Visitors.Add(visitorDto);
+        }
+        
+        // 5. 신청자 조회
+        if (vrDto.ApplicantUserId != null)
+        {
+            var user = await _db.Users.FindAsync(vrDto.ApplicantUserId);
+            vrDto.ApplicantName = user.Name;
+        }
+        
+        return vrDto;
     }
     
     /// <summary>
@@ -394,6 +426,14 @@ public class VisitService : IVisitService
         GuestEmail = v.GuestEmail,
         GuestMobile =  v.GuestMobile,
         InsertDate =  v.InsertDate,
+    };
+
+    private static VisitorDto ToVisitorDto(Visitor v) => new()
+    {
+        VisitorId = v.VisitorId,
+        Name =  v.Name,
+        Email = v.Email,
+        Mobile = v.Mobile,
     };
 
     private static string CreateToken()
