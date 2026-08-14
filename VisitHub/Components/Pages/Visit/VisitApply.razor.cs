@@ -64,6 +64,22 @@ public partial class VisitApply
                 Model.VisitLocation = existing.VisitLocation ?? string.Empty;
                 Model.StartVisitDate = existing.StartVisitDate;
                 Model.EndVisitDate = existing.EndVisitDate;
+                Model.Visitors[0].VisitorTypeId = existing.Visitors[0].VisitorTypeId;
+
+                var companions = existing.Visitors
+                    .Where(v => !v.IsPrimary)
+                    .Select(v => new VisitorInputModel
+                    {
+                        Name = v.Name,
+                        Email = v.Email,
+                        Mobile = v.Mobile,
+                        VisitorTypeId = v.VisitorTypeId
+                    });
+
+                foreach (var companion in companions)
+                {
+                    Model.Visitors.Add(companion);
+                }
             }
         }
     }

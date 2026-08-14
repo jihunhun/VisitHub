@@ -49,6 +49,7 @@ public class VisitorDto
     public string Name { get; set; } = string.Empty;
     public string? Email { get; set; }
     public string? Mobile { get; set; }
+    public int VisitorTypeId { get; set; } 
     public string VisitorTypeName { get; set; } = "일반방문";
     public bool IsPrimary { get; set; }
 }

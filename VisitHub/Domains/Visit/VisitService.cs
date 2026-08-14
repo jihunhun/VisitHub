@@ -48,24 +48,21 @@ public class VisitService : IVisitService
         // 3. 해당 방문예약에 대한 방문자/동행자 조회
         var vrv = await _db.VisitReserveVisitors.Query()
             .Where(v => v.VisitReserveId == visitReserveId)
+            .Include(v => v.Visitor)
+            .Include(v => v.VisitorType)
             .ToListAsync();
 
         // 4. DTO에 방문자/예약자 추가
-        foreach (var v in vrv)
+        vrDto.Visitors = vrv.Select(v => new VisitorDto
         {
-            var visitor = await _db.Visitors.Query()
-                .Where(vi => vi.VisitorId == v.VisitorId).
-                FirstOrDefaultAsync();
-            
-            if (visitor == null) continue;
-            
-            var visitorDto = ToVisitorDto(visitor);
-            
-            var visitorType = await _db.VisitorTypes.FindAsync(v.VisitorTypeId);
-            visitorDto.VisitorTypeName = visitorType.VisitorTypeName;
-            
-            vrDto.Visitors.Add(visitorDto);
-        }
+            VisitorId =  v.VisitorId,
+            Name = v.Visitor.Name,
+            Email = v.Visitor.Email,
+            Mobile = v.Visitor.Mobile,
+            VisitorTypeId =  v.VisitorTypeId,
+            VisitorTypeName = v.VisitorType?.VisitorTypeName ?? "일반방문",
+            IsPrimary = v.IsPrimary
+        }).ToList();
         
         // 5. 신청자 조회
         if (vrDto.ApplicantUserId != null)
