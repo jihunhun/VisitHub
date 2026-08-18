@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using VisitHub.Components.Shared;
+using VisitHub.Domains.Visit;
 using VisitHub.Models;
 using VisitHub.Services.Mock;
 
@@ -10,7 +11,7 @@ namespace VisitHub.Components.Pages.Admin;
 /// <summary>방문 신청 목록 페이지 code-behind (ADMIN 이상)</summary>
 public partial class VisitList
 {
-    [Inject] private IMockVisitService VisitService { get; set; } = default!;
+    [Inject] private IVisitService VisitService { get; set; } = default!;
     [Inject] private AuthenticationStateProvider AuthProvider { get; set; } = default!;
 
     // 필터 상태

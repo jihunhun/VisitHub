@@ -4,6 +4,9 @@ namespace VisitHub.Domains.Visit;
 
 public interface IVisitService
 {
+    /// <summary>모든 방문신청 조회</summary>
+    Task<List<VisitReserveDto>> GetAllVisitsAsync(string? statusFilter = null, string? keyword = null);
+    
     /// <summary>방문 유형 조회</summary>
     Task<List<VisitorTypeDto>> GetVisitorTypesAsync();
 
@@ -21,4 +24,7 @@ public interface IVisitService
 
     /// <summary>방문신청 취소</summary>
     Task<bool> CancelVisitAsync(int visitReserveId);
+
+    /// <summary>방문신청 삭제</summary>
+    Task<bool> DeleteVisitAsync(int visitReserveId);
 }

@@ -19,6 +19,37 @@ public class VisitService : IVisitService
     }
     
     /// <summary>
+    /// 모든 방문신청 조회
+    /// </summary>
+    /// <param name="statusFilter"></param>
+    /// <param name="keyword"></param>
+    /// <returns></returns>
+    public async Task<List<VisitReserveDto>> GetAllVisitsAsync(string? statusFilter = null, string? keyword = null)
+    {
+        var query = _db.VisitReserve.Query()
+            .Include(v => v.ApplicantUser)
+            .AsQueryable();
+
+        // 상태 필터
+        if (!string.IsNullOrEmpty(statusFilter) && statusFilter != "ALL")
+            query = query.Where(v => v.StatusCode == statusFilter);
+
+        // 키워드 검색: 신청자명, 방문목적, 방문장소, 이메일 대상
+        if (!string.IsNullOrEmpty(keyword))
+        {
+            query = query.Where(v =>
+                (v.ApplicantUser != null && v.ApplicantUser.Name.Contains(keyword)) ||
+                (v.GuestName != null && v.GuestName.Contains(keyword)) ||
+                (v.Purpose != null && v.Purpose.Contains(keyword)) ||
+                (v.VisitLocation != null && v.VisitLocation.Contains(keyword)) ||
+                (v.GuestEmail != null && v.GuestEmail.Contains(keyword)));
+        }
+
+        var result = query.OrderByDescending(v => v.InsertDate).ToList();
+        return result.Select(ToVisitRserveDto).ToList();
+    }
+    
+    /// <summary>
     /// 방문 유형 조회
     /// </summary>
     /// <returns></returns>
@@ -38,6 +69,7 @@ public class VisitService : IVisitService
     {
         // 1. 방문예약 조회
         var visitReserve = await _db.VisitReserve.Query()
+            .Include(v => v.ApplicantUser)
             .FirstOrDefaultAsync(r => r.VisitReserveId == visitReserveId);
         
         if (visitReserve == null) return null;
@@ -63,13 +95,6 @@ public class VisitService : IVisitService
             VisitorTypeName = v.VisitorType?.VisitorTypeName ?? "일반방문",
             IsPrimary = v.IsPrimary
         }).ToList();
-        
-        // 5. 신청자 조회
-        if (vrDto.ApplicantUserId != null)
-        {
-            var user = await _db.Users.FindAsync(vrDto.ApplicantUserId);
-            vrDto.ApplicantName = user.Name;
-        }
         
         return vrDto;
     }
@@ -395,6 +420,17 @@ public class VisitService : IVisitService
         return true;
     }
     
+    public async Task<bool> DeleteVisitAsync(int visitReserveId)
+    {
+        var visit = await _db.VisitReserve.FindAsync(visitReserveId);
+        
+        if (visit == null || visit.StatusCode != "REJECTED")
+            return false;
+
+        _db.VisitReserve.Delete(visit);
+        return true;
+    }
+    
     /// <summary>
     /// Entity => Dto 변환 메서드
     /// </summary>
@@ -408,6 +444,7 @@ public class VisitService : IVisitService
     {
         VisitReserveId =  v.VisitReserveId,
         ApplicantUserId =  v.ApplicantUserId,
+        ApplicantName = v.ApplicantUser?.Name ?? null,
         Purpose = v.Purpose,
         VisitLocation =  v.VisitLocation,
         StartVisitDate =  v.StartVisitDate,
