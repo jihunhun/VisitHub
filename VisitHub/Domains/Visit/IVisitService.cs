@@ -27,4 +27,13 @@ public interface IVisitService
 
     /// <summary>방문신청 삭제</summary>
     Task<bool> DeleteVisitAsync(int visitReserveId);
+
+    /// <summary>해당 유저의 방문신청 결재건 조회</summary>
+    Task<List<VisitReserveDto>> GetPendingApprovalsAsync(int approverUserId);
+
+    /// <summary>방문신청 승인</summary>
+    Task<bool> ApproveVisitAsync(int visitReserveId, int approverUserId, string? comment = null);
+
+    /// <summary>방문신청 결재 반려</summary>
+    Task<bool> RejectVisitAsync(int visitReserveId, int approverUserId, string rejectReason);
 }

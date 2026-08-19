@@ -432,6 +432,132 @@ public class VisitService : IVisitService
     }
     
     /// <summary>
+    /// 해당 유저의 방문신청 결재건 조회
+    /// </summary>
+    /// <param name="approverUserId"></param>
+    /// <returns></returns>
+    public async Task<List<VisitReserveDto>> GetPendingApprovalsAsync(int approverUserId)
+    {
+        var result = await _db.VisitApprovals.Query()
+            .Where(a => a.ApproverUserId == approverUserId
+                        && a.DecisionCode == "PENDING"
+                        && a.StepOrder == a.VisitReserve.CurrentApprovalStep
+                        && a.VisitReserve.StatusCode == "PENDING")
+            .Include(v => v.VisitReserve)
+            .ThenInclude(r => r.ApplicantUser)
+            .OrderByDescending(a => a.VisitReserve.InsertDate)
+            .ToListAsync();
+        
+        return result.Select(a => ToVisitRserveDto(a.VisitReserve)).ToList();
+    }
+    
+    /// <summary>
+    /// 방문신청 승인
+    /// </summary>
+    /// <param name="visitReserveId"></param>
+    /// <param name="approverUserId"></param>
+    /// <param name="comment"></param>
+    /// <returns></returns>
+    public async Task<bool> ApproveVisitAsync(int visitReserveId, int approverUserId, string? comment = null)
+    {
+        try
+        {
+            var visit = await _db.VisitReserve.Query()
+                .Include(v => v.VisitApprovals)
+                .FirstOrDefaultAsync(v => v.VisitReserveId == visitReserveId);
+
+            if (visit == null) return false;
+
+            // 현재 단계의 결재 항목 업데이트
+            var approval = await _db.VisitApprovals.Query()
+                .FirstOrDefaultAsync(a => a.ApproverUserId == approverUserId
+                                          && a.StepOrder == visit.CurrentApprovalStep);
+
+            if (approval == null) return false;
+
+            approval.DecisionCode = "APPROVED";
+            approval.DecidedAt = DateTime.UtcNow;
+            approval.Comment = comment;
+            _db.VisitApprovals.Update(approval);
+
+            // 다음 단계 여부 확인
+            var nextStep = visit.CurrentApprovalStep + 1;
+            var hasNextStep = visit.VisitApprovals.Any(a => a.StepOrder == nextStep);
+
+            if (hasNextStep)
+            {
+                visit.CurrentApprovalStep = nextStep;
+                // StatusCode는 PENDING 유지
+            }
+            else
+            {
+                // 모든 결재 완료
+                visit.StatusCode = "APPROVED";
+                visit.ApprovedAt = DateTime.UtcNow;
+            }
+
+            _db.VisitReserve.Update(visit);
+            await _db.SaveChangesAsync();
+
+            return true;
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException("승인 처리 중 오류가 발생했습니다.", ex);
+        }
+        catch (Exception ex) when (ex is not InvalidOperationException)
+        {
+            throw new InvalidOperationException("승인 처리 중 알 수 없는 오류가 발생했습니다.", ex);
+        }
+    }
+    
+    /// <summary>
+    /// 방문신청 결재 반려
+    /// </summary>
+    /// <param name="visitReserveId"></param>
+    /// <param name="approverUserId"></param>
+    /// <param name="rejectReason"></param>
+    /// <returns></returns>
+    public async Task<bool> RejectVisitAsync(int visitReserveId, int approverUserId, string rejectReason)
+    {
+        try
+        {
+            var visit = await _db.VisitReserve.Query()
+                .FirstOrDefaultAsync(v => v.VisitReserveId == visitReserveId);
+
+            if (visit == null) return false;
+
+            var approval = await _db.VisitApprovals.Query()
+                .FirstOrDefaultAsync(a => a.ApproverUserId == approverUserId 
+                                          && a.StepOrder == visit.CurrentApprovalStep);
+
+            if (approval == null) return false;
+
+            approval.DecisionCode = "REJECTED";
+            approval.DecidedAt = DateTime.UtcNow;
+            approval.Comment = rejectReason;
+            _db.VisitApprovals.Update(approval);
+
+            visit.StatusCode = "REJECTED";
+            visit.RejectedAt = DateTime.UtcNow;
+            visit.RejectReason = rejectReason;
+            visit.RejectedByUserId = approverUserId;
+            _db.VisitReserve.Update(visit);
+
+            await _db.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException("반려 처리 중 오류가 발생했습니다.", ex);
+        }
+        catch (Exception ex) when (ex is not InvalidOperationException)
+        {
+            throw new InvalidOperationException("반려 처리 중 알 수 없는 오류가 발생했습니다.", ex);
+        }
+    }
+    
+    /// <summary>
     /// Entity => Dto 변환 메서드
     /// </summary>
     private static VisitorTypeDto ToVisitorTypeDto(VisitorType v) => new()

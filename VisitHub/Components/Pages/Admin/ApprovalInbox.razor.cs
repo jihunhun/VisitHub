@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using System.Security.Claims;
 using VisitHub.Components.Shared;
+using VisitHub.Domains.Visit;
 using VisitHub.Models;
 using VisitHub.Services.Mock;
 
@@ -10,7 +11,7 @@ namespace VisitHub.Components.Pages.Admin;
 /// <summary>결재 대기함 페이지 code-behind</summary>
 public partial class ApprovalInbox
 {
-    [Inject] private IMockVisitService VisitService { get; set; } = default!;
+    [Inject] private IVisitService VisitService { get; set; } = default!;
     [Inject] private AuthenticationStateProvider AuthProvider { get; set; } = default!;
 
     private List<VisitReserveDto> PendingItems { get; set; } = new();
