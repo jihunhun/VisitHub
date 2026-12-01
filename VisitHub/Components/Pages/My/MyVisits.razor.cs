@@ -76,9 +76,21 @@ public partial class MyVisits
     private async Task ConfirmCancelAsync(string? _)
     {
         ShowCancelDialog = false;
-        await VisitService.CancelVisitAsync(CancelTargetId);
-        await LoadDataAsync();
-        await _toast.ShowAsync("신청이 취소되었습니다.", ToastType.Success);
+
+        try
+        {
+            var success = await VisitService.CancelVisitAsync(CancelTargetId);
+            await LoadDataAsync();
+
+            if (success)
+                await _toast.ShowAsync("신청이 취소되었습니다.", ToastType.Success);
+            else
+                await _toast.ShowAsync("취소할 수 없는 신청입니다.", ToastType.Error);
+        }
+        catch (InvalidOperationException ex)
+        {
+            await _toast.ShowAsync(ex.Message, ToastType.Error);
+        }
     }
 
     private async Task<int?> GetCurrentUserIdAsync()

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using VisitHub.Auth;
+using VisitHub.Components.Shared;
 using VisitHub.Domains.Visit;
 using VisitHub.Models;
 
@@ -20,6 +21,9 @@ public partial class GuestLookup
     private string GuestEmail { get; set; } = string.Empty;
     private string InitialEmail { get; set; } = string.Empty;
     private List<VisitReserveDto> Visits { get; set; } = new();
+    private bool ShowCancelDialog { get; set; }
+    private int CancelTargetId { get; set; }
+    private ToastNotification _toast = default!;
 
     protected override async Task OnInitializedAsync()
     {
@@ -51,6 +55,50 @@ public partial class GuestLookup
         GuestEmail = string.Empty;
         InitialEmail = string.Empty;
         Visits = new();
+    }
+
+    private void OpenCancelDialog(int visitId)
+    {
+        CancelTargetId = visitId;
+        ShowCancelDialog = true;
+    }
+
+    /// <summary>
+    /// 신청 취소 확인 처리
+    /// 인증이 유효하고, 인증된 이메일의 결재 진행 중(PENDING) 신청만 취소할 수 있다.
+    /// </summary>
+    private async Task ConfirmCancelAsync(string? _)
+    {
+        ShowCancelDialog = false;
+
+        if (!GuestAccess.CanAccess(GuestEmail))
+        {
+            ResetVerification();
+            await _toast.ShowAsync("인증 시간이 만료되었습니다. 다시 인증해주세요.", ToastType.Error);
+            return;
+        }
+
+        var target = Visits.FirstOrDefault(v => v.VisitReserveId == CancelTargetId);
+        if (target is not { StatusCode: "PENDING" })
+        {
+            await _toast.ShowAsync("취소할 수 없는 신청입니다.", ToastType.Error);
+            return;
+        }
+
+        try
+        {
+            var success = await VisitService.CancelVisitAsync(CancelTargetId);
+            await LoadVisitsAsync(GuestEmail);
+
+            if (success)
+                await _toast.ShowAsync("신청이 취소되었습니다.", ToastType.Success);
+            else
+                await _toast.ShowAsync("취소할 수 없는 신청입니다.", ToastType.Error);
+        }
+        catch (InvalidOperationException ex)
+        {
+            await _toast.ShowAsync(ex.Message, ToastType.Error);
+        }
     }
 
     /// <summary>인증된 이메일의 신청 목록 조회</summary>

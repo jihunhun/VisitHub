@@ -24,4 +24,6 @@ public partial class EmailOutbox
     public DateTime? SentAt { get; set; }
 
     public string? ErrorMessage { get; set; }
+
+    public int RetryCount { get; set; }
 }

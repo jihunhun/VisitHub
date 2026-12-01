@@ -51,6 +51,9 @@ builder.Services.AddTransient<IEmailService, EmailService>();
 builder.Services.AddTransient<IApprovalLineService, ApprovalLineService>();
 builder.Services.AddTransient<IVisitService,  VisitService>();
 
+// 알림 메일 백그라운드 발송 (EmailOutbox의 QUEUED 메일을 주기적으로 발송)
+builder.Services.AddHostedService<EmailOutboxWorker>();
+
 // ─── 인증/인가 ────────────────────────────────────────────────────────────────
 // Cookie 인증 스키마 등록 (실제 배포 시 Cookie 기반으로 전환)
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

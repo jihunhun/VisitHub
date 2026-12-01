@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using VisitHub.Auth;
+using VisitHub.Components.Shared;
 using VisitHub.Domains.Visit;
 using VisitHub.Models;
 
@@ -25,6 +26,14 @@ public partial class VisitDetail
     private VisitReserveDto? Visit { get; set; }
     private string? ErrorMessage { get; set; }
     private bool IsGuestViewer { get; set; }
+    private bool ShowCancelDialog { get; set; }
+    private ToastNotification _toast = default!;
+
+    /// <summary>비회원 본인이고 결재 진행 중(PENDING)인 신청만 취소 버튼 표시</summary>
+    private bool CanGuestCancel =>
+        IsGuestViewer
+        && Visit is { StatusCode: "PENDING", ApplicantUserId: null }
+        && GuestAccess.CanAccess(Visit.GuestEmail);
 
     protected override async Task OnInitializedAsync()
     {
@@ -66,6 +75,33 @@ public partial class VisitDetail
             return true;
 
         return visit.ApplicantUserId == null && GuestAccess.CanAccess(visit.GuestEmail);
+    }
+
+    /// <summary>비회원 신청 취소 확인 처리 (인증 만료 등은 다시 확인)</summary>
+    private async Task ConfirmCancelAsync(string? _)
+    {
+        ShowCancelDialog = false;
+
+        if (!CanGuestCancel)
+        {
+            await _toast.ShowAsync("취소할 수 없는 신청입니다. 인증이 만료되었다면 다시 인증해주세요.", ToastType.Error);
+            return;
+        }
+
+        try
+        {
+            var success = await VisitService.CancelVisitAsync(VisitReserveId);
+            Visit = await VisitService.GetVisitDetailAsync(VisitReserveId);
+
+            if (success)
+                await _toast.ShowAsync("신청이 취소되었습니다.", ToastType.Success);
+            else
+                await _toast.ShowAsync("취소할 수 없는 신청입니다.", ToastType.Error);
+        }
+        catch (InvalidOperationException ex)
+        {
+            await _toast.ShowAsync(ex.Message, ToastType.Error);
+        }
     }
 
     /// <summary>목록으로 이동 (비회원은 비회원 조회 페이지로 이동)</summary>

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using VisitHub.Domains.ApprovalLines;
 using VisitHub.Domains.Email;
 using VisitHub.Domains.Grades;
@@ -33,6 +34,9 @@ public class UnitOfWork : IUnitOfWork
     
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         => _db.SaveChangesAsync(cancellationToken);
+
+    public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
+        => _db.Database.BeginTransactionAsync(cancellationToken);
 
     public IUserRepository Users
         => _userRepository ??= new UserRepository(_db);

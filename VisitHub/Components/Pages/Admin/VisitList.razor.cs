@@ -75,15 +75,23 @@ public partial class VisitList
     private async Task ConfirmDeleteAsync(string? _)
     {
         ShowDeleteDialog = false;
-        var success = await VisitService.DeleteVisitAsync(DeleteTargetId);
-        if (success)
+
+        try
         {
-            await LoadDataAsync();
-            await _toast.ShowAsync("삭제되었습니다.", ToastType.Success);
+            var success = await VisitService.DeleteVisitAsync(DeleteTargetId);
+            if (success)
+            {
+                await LoadDataAsync();
+                await _toast.ShowAsync("삭제되었습니다.", ToastType.Success);
+            }
+            else
+            {
+                await _toast.ShowAsync("삭제에 실패했습니다.", ToastType.Error);
+            }
         }
-        else
+        catch (InvalidOperationException ex)
         {
-            await _toast.ShowAsync("삭제에 실패했습니다.", ToastType.Error);
+            await _toast.ShowAsync(ex.Message, ToastType.Error);
         }
     }
 }

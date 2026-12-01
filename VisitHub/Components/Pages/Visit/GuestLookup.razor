@@ -4,6 +4,19 @@
 
 <PageTitle>비회원 신청 조회 - VisitHub</PageTitle>
 
+<ToastNotification @ref="_toast"/>
+
+@* 신청 취소 확인 다이얼로그 *@
+<ConfirmDialog IsVisible="@ShowCancelDialog"
+               Title="신청 취소"
+               Message="이 방문 신청을 취소하시겠습니까?"
+               SubMessage="취소된 신청은 복구할 수 없습니다."
+               IsDestructive="true"
+               ConfirmText="취소하기"
+               CancelText="돌아가기"
+               OnConfirm="ConfirmCancelAsync"
+               OnCancel="() => ShowCancelDialog = false"/>
+
 <div class="min-h-screen bg-slate-50 py-8 px-4">
     <div class="max-w-2xl mx-auto">
 
@@ -68,9 +81,18 @@
                                             방문기간: @visit.StartVisitDate.ToString("yyyy/MM/dd HH:mm") ~ @visit.EndVisitDate.ToString("MM/dd HH:mm")
                                         </p>
                                     </div>
-                                    <a href="/visits/@visit.VisitReserveId" class="btn btn-secondary text-xs px-3 py-1.5">
-                                        상세보기
-                                    </a>
+                                    <div class="flex gap-2 ml-4 flex-shrink-0">
+                                        <a href="/visits/@visit.VisitReserveId" class="btn btn-secondary text-xs px-3 py-1.5">
+                                            상세보기
+                                        </a>
+                                        @if (visit.StatusCode == "PENDING")
+                                        {
+                                            <button @onclick="() => OpenCancelDialog(visit.VisitReserveId)"
+                                                    class="btn btn-secondary text-xs px-3 py-1.5 text-red-600 hover:bg-red-50">
+                                                취소
+                                            </button>
+                                        }
+                                    </div>
                                 </div>
 
                                 @* 거절 사유 표시 *@

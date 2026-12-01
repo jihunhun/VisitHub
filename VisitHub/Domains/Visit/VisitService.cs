@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VisitHub.Domains.Email;
 using VisitHub.Infrastructure.Data.Entities;
 using VisitHub.Infrastructure.Data.UnitOfWork;
 using VisitHub.Models;
@@ -91,7 +92,26 @@ public class VisitService : IVisitService
             VisitorTypeName = v.VisitorType?.VisitorTypeName ?? "일반방문",
             IsPrimary = v.IsPrimary
         }).ToList();
-        
+
+        // 5. 결재 현황 조회 (단계 순)
+        var approvals = await _db.VisitApprovals.Query()
+            .Where(a => a.VisitReserveId == visitReserveId)
+            .Include(a => a.ApproverUser)
+            .OrderBy(a => a.StepOrder)
+            .ToListAsync();
+
+        vrDto.Approvals = approvals.Select(a => new ApprovalStepDto
+        {
+            VisitApprovalId = a.VisitApprovalId,
+            VisitReserveId = a.VisitReserveId,
+            StepOrder = a.StepOrder,
+            ApproverUserId = a.ApproverUserId,
+            ApproverName = a.ApproverUser?.Name ?? "-",
+            DecisionCode = a.DecisionCode,
+            Comment = a.Comment,
+            DecidedAt = a.DecidedAt
+        }).ToList();
+
         return vrDto;
     }
     
@@ -238,7 +258,14 @@ public class VisitService : IVisitService
             }
 
             // 5. 트랜잭션 일괄 처리
+            // 알림 메일에 신청번호가 필요하므로 신청 저장 후 같은 트랜잭션에서 알림을 적재한다.
+            await using var transaction = await _db.BeginTransactionAsync();
             await _db.SaveChangesAsync();
+
+            // 6. 알림 메일 큐 적재 (결재 요청 또는 바로 승인된 경우 승인 안내)
+            await EnqueueSubmitNotificationAsync(visitReserve, finalStatus, approvalLines);
+            await _db.SaveChangesAsync();
+            await transaction.CommitAsync();
 
             return visitReserve.VisitReserveId;
         }
@@ -375,8 +402,11 @@ public class VisitService : IVisitService
                     await _db.VisitApprovals.AddAsync(vApproval); // context에 추가만
                 }
             }
-            
-            // 7. 트랜잭션 일괄 처리
+
+            // 7. 알림 메일 큐 적재 (결재 요청 또는 바로 승인된 경우 승인 안내)
+            await EnqueueSubmitNotificationAsync(vr, finalStatus, approvalLines);
+
+            // 8. 트랜잭션 일괄 처리
             await _db.SaveChangesAsync();
             
         }
@@ -397,25 +427,86 @@ public class VisitService : IVisitService
     /// <returns></returns>
     public async Task<bool> CancelVisitAsync(int visitReserveId)
     {
-        var visit = await _db.VisitReserve.Query()
-            .FirstOrDefaultAsync(v => v.VisitReserveId == visitReserveId);
-        
-        if (visit == null || visit.StatusCode is not ("DRAFT" or "PENDING"))
-            return false;
+        try
+        {
+            var visit = await _db.VisitReserve.Query()
+                .FirstOrDefaultAsync(v => v.VisitReserveId == visitReserveId);
 
-        visit.StatusCode = "CANCELLED";
-        return true;
+            if (visit == null || visit.StatusCode is not ("DRAFT" or "PENDING"))
+                return false;
+
+            // 결재 대기 행(PENDING)은 그대로 둔다. 결재함은 신청 상태가 PENDING인 건만 조회하므로 영향 없음.
+            visit.StatusCode = "CANCELLED";
+            visit.UpdateDate = DateTime.UtcNow;
+            _db.VisitReserve.Update(visit);
+
+            await _db.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException("방문 신청 취소 중 오류가 발생했습니다.", ex);
+        }
+        catch (Exception ex) when (ex is not InvalidOperationException)
+        {
+            throw new InvalidOperationException("방문 신청 취소 중 알 수 없는 오류가 발생했습니다.", ex);
+        }
     }
-    
+
+    /// <summary>
+    /// 방문신청 삭제 (반려된 신청만 가능)
+    /// DB 외래키에 연쇄 삭제가 없으므로 하위 데이터를 먼저 정리한 뒤 신청을 삭제한다.
+    /// 방문자(Visitor) 행은 방문 기록이므로 삭제하지 않는다.
+    /// </summary>
+    /// <param name="visitReserveId"></param>
+    /// <returns></returns>
     public async Task<bool> DeleteVisitAsync(int visitReserveId)
     {
-        var visit = await _db.VisitReserve.FindAsync(visitReserveId);
-        
-        if (visit == null || visit.StatusCode != "REJECTED")
-            return false;
+        try
+        {
+            var visit = await _db.VisitReserve.FindAsync(visitReserveId);
 
-        _db.VisitReserve.Delete(visit);
-        return true;
+            if (visit == null || visit.StatusCode != "REJECTED")
+                return false;
+
+            // 1. 결재 행 삭제
+            var approvals = await _db.VisitApprovals.Query()
+                .Where(a => a.VisitReserveId == visitReserveId)
+                .ToListAsync();
+            foreach (var approval in approvals)
+                _db.VisitApprovals.Delete(approval);
+
+            // 2. 방문자 연결 행 삭제
+            var reserveVisitors = await _db.VisitReserveVisitors.Query()
+                .Where(v => v.VisitReserveId == visitReserveId)
+                .ToListAsync();
+            foreach (var reserveVisitor in reserveVisitors)
+                _db.VisitReserveVisitors.Delete(reserveVisitor);
+
+            // 3. 이메일 인증 기록의 신청 연결 해제
+            var verifications = await _db.Emails.Query()
+                .Where(e => e.VisitReserveId == visitReserveId)
+                .ToListAsync();
+            foreach (var verification in verifications)
+            {
+                verification.VisitReserveId = null;
+                _db.Emails.Update(verification);
+            }
+
+            // 4. 신청 삭제
+            _db.VisitReserve.Delete(visit);
+
+            await _db.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException("방문 신청 삭제 중 오류가 발생했습니다.", ex);
+        }
+        catch (Exception ex) when (ex is not InvalidOperationException)
+        {
+            throw new InvalidOperationException("방문 신청 삭제 중 알 수 없는 오류가 발생했습니다.", ex);
+        }
     }
     
     /// <summary>
@@ -453,12 +544,14 @@ public class VisitService : IVisitService
                 .Include(v => v.VisitApprovals)
                 .FirstOrDefaultAsync(v => v.VisitReserveId == visitReserveId);
 
-            if (visit == null) return false;
+            // 결재 진행 중인 신청만 처리
+            if (visit is not { StatusCode: "PENDING" }) return false;
 
-            // 현재 단계의 결재 항목 업데이트
-            var approval = await _db.VisitApprovals.Query()
-                .FirstOrDefaultAsync(a => a.ApproverUserId == approverUserId
-                                          && a.StepOrder == visit.CurrentApprovalStep);
+            // 현재 단계의 결재 항목 (해당 신청 + 해당 결재자 + 미처리 건만)
+            var approval = visit.VisitApprovals
+                .FirstOrDefault(a => a.ApproverUserId == approverUserId
+                                     && a.StepOrder == visit.CurrentApprovalStep
+                                     && a.DecisionCode == "PENDING");
 
             if (approval == null) return false;
 
@@ -469,18 +562,24 @@ public class VisitService : IVisitService
 
             // 다음 단계 여부 확인
             var nextStep = visit.CurrentApprovalStep + 1;
-            var hasNextStep = visit.VisitApprovals.Any(a => a.StepOrder == nextStep);
+            var nextApproval = visit.VisitApprovals.FirstOrDefault(a => a.StepOrder == nextStep);
 
-            if (hasNextStep)
+            if (nextApproval != null)
             {
                 visit.CurrentApprovalStep = nextStep;
                 // StatusCode는 PENDING 유지
+
+                // 다음 단계 결재자에게 결재 요청 알림
+                await EnqueueApprovalRequestAsync(visit, nextApproval.ApproverUserId);
             }
             else
             {
                 // 모든 결재 완료
                 visit.StatusCode = "APPROVED";
                 visit.ApprovedAt = DateTime.UtcNow;
+
+                // 신청자에게 승인 알림
+                await EnqueueResultAsync(visit, VisitNotificationTemplate.Approved);
             }
 
             _db.VisitReserve.Update(visit);
@@ -510,13 +609,17 @@ public class VisitService : IVisitService
         try
         {
             var visit = await _db.VisitReserve.Query()
+                .Include(v => v.VisitApprovals)
                 .FirstOrDefaultAsync(v => v.VisitReserveId == visitReserveId);
 
-            if (visit == null) return false;
+            // 결재 진행 중인 신청만 처리
+            if (visit is not { StatusCode: "PENDING" }) return false;
 
-            var approval = await _db.VisitApprovals.Query()
-                .FirstOrDefaultAsync(a => a.ApproverUserId == approverUserId 
-                                          && a.StepOrder == visit.CurrentApprovalStep);
+            // 현재 단계의 결재 항목 (해당 신청 + 해당 결재자 + 미처리 건만)
+            var approval = visit.VisitApprovals
+                .FirstOrDefault(a => a.ApproverUserId == approverUserId
+                                     && a.StepOrder == visit.CurrentApprovalStep
+                                     && a.DecisionCode == "PENDING");
 
             if (approval == null) return false;
 
@@ -531,6 +634,9 @@ public class VisitService : IVisitService
             visit.RejectedByUserId = approverUserId;
             _db.VisitReserve.Update(visit);
 
+            // 신청자에게 반려 알림 (사유 포함)
+            await EnqueueResultAsync(visit, VisitNotificationTemplate.Rejected);
+
             await _db.SaveChangesAsync();
             return true;
         }
@@ -544,6 +650,79 @@ public class VisitService : IVisitService
         }
     }
     
+    #region 알림 메일 큐 적재
+    // 알림은 EmailOutbox에 QUEUED로만 추가하고, 호출한 메서드가 상태 변경과 함께 한 번에 저장한다.
+    // 실제 발송은 EmailOutboxWorker(백그라운드)가 처리한다.
+
+    /// <summary>
+    /// 신청 제출 시 알림: 결재 진행(PENDING)이면 1단계 결재자에게 결재 요청,
+    /// 결재라인이 없어 바로 승인(APPROVED)되면 신청자에게 승인 안내 (임시저장은 알림 없음)
+    /// </summary>
+    private async Task EnqueueSubmitNotificationAsync(VisitReserve visit, string finalStatus, List<ApprovalLine> approvalLines)
+    {
+        if (finalStatus == "PENDING" && approvalLines.Count > 0)
+            await EnqueueApprovalRequestAsync(visit, approvalLines[0].UserId);
+        else if (finalStatus == "APPROVED")
+            await EnqueueResultAsync(visit, VisitNotificationTemplate.Approved);
+    }
+
+    /// <summary>결재 요청 알림 (결재자 이메일이 없으면 적재하지 않음)</summary>
+    private async Task EnqueueApprovalRequestAsync(VisitReserve visit, int approverUserId)
+    {
+        var approver = await _db.Users.FindAsync(approverUserId);
+        if (string.IsNullOrWhiteSpace(approver?.Email)) return;
+
+        var payload = await CreatePayloadAsync(visit, "/admin/approvals");
+        await _db.EmailOutboxes.AddAsync(
+            VisitNotificationTemplate.CreateOutbox(VisitNotificationTemplate.ApprovalRequest, approver.Email, payload));
+    }
+
+    /// <summary>결과(승인/반려) 알림: 회원은 회원 이메일, 비회원은 신청 시 인증한 이메일로 발송</summary>
+    private async Task EnqueueResultAsync(VisitReserve visit, string templateCode)
+    {
+        string? toEmail;
+        string linkPath;
+
+        if (visit.ApplicantUserId != null)
+        {
+            var applicant = await _db.Users.FindAsync(visit.ApplicantUserId.Value);
+            toEmail = applicant?.Email;
+            linkPath = $"/visits/{visit.VisitReserveId}";
+        }
+        else
+        {
+            toEmail = visit.GuestEmail;
+            linkPath = "/visit/guest/lookup";
+        }
+
+        if (string.IsNullOrWhiteSpace(toEmail)) return;
+
+        var payload = await CreatePayloadAsync(visit, linkPath);
+        await _db.EmailOutboxes.AddAsync(VisitNotificationTemplate.CreateOutbox(templateCode, toEmail, payload));
+    }
+
+    /// <summary>알림 메일 본문 데이터 생성</summary>
+    private async Task<VisitNotificationPayload> CreatePayloadAsync(VisitReserve visit, string linkPath)
+    {
+        var applicantName = visit.GuestName;
+        if (visit.ApplicantUserId != null)
+            applicantName = (await _db.Users.FindAsync(visit.ApplicantUserId.Value))?.Name;
+
+        return new VisitNotificationPayload
+        {
+            VisitReserveId = visit.VisitReserveId,
+            ApplicantName = applicantName,
+            Purpose = visit.Purpose,
+            VisitLocation = visit.VisitLocation,
+            StartVisitDate = visit.StartVisitDate,
+            EndVisitDate = visit.EndVisitDate,
+            RejectReason = visit.RejectReason,
+            LinkPath = linkPath,
+        };
+    }
+
+    #endregion
+
     /// <summary>
     /// Entity => Dto 변환 메서드
     /// </summary>

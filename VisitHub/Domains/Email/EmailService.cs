@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using CryptoManager.Cryptography.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Resend;
@@ -9,15 +10,23 @@ namespace VisitHub.Domains.Email;
 
 public class EmailService : IEmailService
 {
+    /// <summary>발신자 (인증코드 메일과 알림 메일 공통)</summary>
+    private const string FromAddress = "VisitHub <onboarding@visithub.dev>";
+
+    /// <summary>알림 메일 최대 발송 시도 횟수 (도달 시 FAILED)</summary>
+    private const int MaxRetryCount = 3;
+
     private readonly IResend _resend;
     private readonly IUnitOfWork _db;
     private readonly IHashProvider _hashProvider;
-    
-    public EmailService(IResend resend,  IUnitOfWork db, IHashProvider hashProvider)
+    private readonly IConfiguration _configuration;
+
+    public EmailService(IResend resend,  IUnitOfWork db, IHashProvider hashProvider, IConfiguration configuration)
     {
         _resend = resend;
         _db = db;
         _hashProvider = hashProvider;
+        _configuration = configuration;
     }
 
     public async Task SendCodeAsync(string email, EmailPurposeCode purpose, int? userId = null, int? visitReserveId = null)
@@ -34,7 +43,7 @@ public class EmailService : IEmailService
     public async Task SendVerificationCodeAsync(string toEmail, string code)
     {
         var message = new EmailMessage();
-        message.From = "Acme <onboarding@visithub.dev>";
+        message.From = FromAddress;
         message.To.Add(toEmail);
         message.Subject = "이메일 인증 코드";
         message.HtmlBody = $"<p>인증 코드: <strong>{code}</strong></p>";
@@ -73,6 +82,63 @@ public class EmailService : IEmailService
                 // Outbox 기록 실패는 무시 (로깅만 하거나 그냥 넘김)
             }
         }
+    }
+
+    /// <summary>
+    /// 발송 대기(QUEUED) 알림 메일 일괄 발송.
+    /// 성공 시 SENT, 실패 시 RetryCount 증가 후 다음 주기에 재시도하며, 최대 횟수에 도달하면 FAILED 처리한다.
+    /// 한 건의 실패가 다른 건에 영향을 주지 않도록 메일마다 따로 저장한다.
+    /// </summary>
+    /// <param name="batchSize"></param>
+    /// <param name="cancellationToken"></param>
+    /// <returns></returns>
+    public async Task<int> SendQueuedEmailsAsync(int batchSize, CancellationToken cancellationToken = default)
+    {
+        var queued = await _db.EmailOutboxes.Query()
+            .Where(o => o.StatusCode == "QUEUED")
+            .OrderBy(o => o.CreatedAt)
+            .Take(batchSize)
+            .ToListAsync(cancellationToken);
+
+        var baseUrl = _configuration["App:BaseUrl"];
+
+        foreach (var outbox in queued)
+        {
+            if (cancellationToken.IsCancellationRequested) break;
+
+            try
+            {
+                if (!VisitNotificationTemplate.IsVisitTemplate(outbox.TemplateCode) || string.IsNullOrEmpty(outbox.PayloadJson))
+                    throw new InvalidOperationException($"발송할 수 없는 메일입니다. (TemplateCode: {outbox.TemplateCode})");
+
+                var payload = JsonSerializer.Deserialize<VisitNotificationPayload>(outbox.PayloadJson)
+                              ?? throw new InvalidOperationException("메일 데이터를 읽을 수 없습니다.");
+
+                var message = new EmailMessage();
+                message.From = FromAddress;
+                message.To.Add(outbox.ToEmail);
+                message.Subject = outbox.Subject;
+                message.HtmlBody = VisitNotificationTemplate.RenderHtml(outbox.TemplateCode, payload, baseUrl);
+
+                var response = await _resend.EmailSendAsync(message, cancellationToken);
+                outbox.ResendMessageId = response.Content.ToString();
+                outbox.StatusCode = "SENT";
+                outbox.SentAt = DateTime.UtcNow;
+                outbox.ErrorMessage = null;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                outbox.RetryCount++;
+                outbox.ErrorMessage = ex.Message.Length > 500 ? ex.Message[..500] : ex.Message;
+                if (outbox.RetryCount >= MaxRetryCount)
+                    outbox.StatusCode = "FAILED";
+            }
+
+            _db.EmailOutboxes.Update(outbox);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
+        return queued.Count;
     }
     
     /// <summary>

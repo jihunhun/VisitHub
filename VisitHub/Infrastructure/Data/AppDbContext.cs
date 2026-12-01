@@ -67,6 +67,7 @@ public partial class AppDbContext : DbContext
                 .HasDefaultValueSql("(sysutcdatetime())", "DF_EmailOutbox_CreatedAt");
             entity.Property(e => e.ErrorMessage).HasMaxLength(500);
             entity.Property(e => e.ResendMessageId).HasMaxLength(100);
+            entity.Property(e => e.RetryCount).HasDefaultValue(0, "DF_EmailOutbox_RetryCount");
             entity.Property(e => e.SentAt).HasPrecision(0);
             entity.Property(e => e.StatusCode)
                 .HasMaxLength(20)

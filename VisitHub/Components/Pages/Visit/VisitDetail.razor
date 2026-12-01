@@ -2,6 +2,19 @@
 
 <PageTitle>방문 신청 상세 - VisitHub</PageTitle>
 
+<ToastNotification @ref="_toast"/>
+
+@* 비회원 신청 취소 확인 다이얼로그 *@
+<ConfirmDialog IsVisible="@ShowCancelDialog"
+               Title="신청 취소"
+               Message="이 방문 신청을 취소하시겠습니까?"
+               SubMessage="취소된 신청은 복구할 수 없습니다."
+               IsDestructive="true"
+               ConfirmText="취소하기"
+               CancelText="돌아가기"
+               OnConfirm="ConfirmCancelAsync"
+               OnCancel="() => ShowCancelDialog = false"/>
+
 @if (!string.IsNullOrEmpty(ErrorMessage))
 {
     @* 존재하지 않거나 조회 권한이 없는 경우 *@
@@ -31,9 +44,19 @@ else
                 </div>
                 <p class="page-subtitle">신청번호 #@Visit.VisitReserveId · 등록일 @Visit.InsertDate.ToString("yyyy/MM/dd")</p>
             </div>
-            <button @onclick="GoBack" class="btn btn-secondary text-sm">
-                ← 목록으로
-            </button>
+            <div class="flex gap-2">
+                @* 비회원 본인의 결재 진행 중 신청만 취소 가능 *@
+                @if (CanGuestCancel)
+                {
+                    <button @onclick="() => ShowCancelDialog = true"
+                            class="btn btn-secondary text-sm text-red-600 hover:bg-red-50">
+                        신청 취소
+                    </button>
+                }
+                <button @onclick="GoBack" class="btn btn-secondary text-sm">
+                    ← 목록으로
+                </button>
+            </div>
         </div>
 
         @* 신청 정보 카드 *@
