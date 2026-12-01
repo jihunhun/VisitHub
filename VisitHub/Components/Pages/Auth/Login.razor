@@ -1,7 +1,9 @@
 @page "/login"
 @layout AuthLayout
 
-@* 로그인 페이지 (AuthLayout: 중앙 카드 박스) *@
+@* 로그인 페이지 (AuthLayout: 중앙 카드 박스)
+   쿠키는 SignalR 회로에서 설정할 수 없으므로 일반 HTML 폼으로 /auth/signin에 POST 전송한다.
+   검증 실패 시 서버가 /login?error=... 로 리다이렉트한다. *@
 
 <PageTitle>로그인 - VisitHub</PageTitle>
 
@@ -10,31 +12,33 @@
     <h2 class="text-2xl font-bold text-slate-900 mb-1">로그인</h2>
     <p class="text-sm text-slate-500 mb-7">VisitHub에 오신 것을 환영합니다.</p>
 
-    @* 로그인 폼 *@
-    <EditForm Model="Model" OnValidSubmit="HandleLoginAsync">
-        <DataAnnotationsValidator/>
+    @* 로그인 폼 (서버 POST) *@
+    <form method="post" action="/auth/signin">
+        <AntiforgeryToken/>
+        <input type="hidden" name="returnUrl" value="@ReturnUrl"/>
 
         @* 아이디 입력 *@
         <div class="form-group">
             <label class="form-label" for="loginId">아이디</label>
-            <InputText id="loginId"
-                       @bind-Value="Model.LoginId"
-                       placeholder="아이디를 입력하세요"
-                       class="form-input"
-                       autocomplete="username"/>
-            <ValidationMessage For="@(() => Model.LoginId)" class="validation-message"/>
+            <input id="loginId"
+                   name="loginId"
+                   type="text"
+                   placeholder="아이디를 입력하세요"
+                   class="form-input"
+                   autocomplete="username"
+                   required/>
         </div>
 
         @* 비밀번호 입력 *@
         <div class="form-group">
             <label class="form-label" for="password">비밀번호</label>
-            <InputText id="password"
-                       type="password"
-                       @bind-Value="Model.Password"
-                       placeholder="비밀번호를 입력하세요"
-                       class="form-input"
-                       autocomplete="current-password"/>
-            <ValidationMessage For="@(() => Model.Password)" class="validation-message"/>
+            <input id="password"
+                   name="password"
+                   type="password"
+                   placeholder="비밀번호를 입력하세요"
+                   class="form-input"
+                   autocomplete="current-password"
+                   required/>
         </div>
 
         @* 에러 메시지 *@
@@ -49,23 +53,10 @@
         }
 
         @* 로그인 버튼 *@
-        <button type="submit"
-                disabled="@IsLoading"
-                class="btn btn-primary w-full py-2.5 text-base">
-            @if (IsLoading)
-            {
-                <svg class="animate-spin w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                <span>로그인 중...</span>
-            }
-            else
-            {
-                <span>로그인</span>
-            }
+        <button type="submit" class="btn btn-primary w-full py-2.5 text-base">
+            <span>로그인</span>
         </button>
-    </EditForm>
+    </form>
 
     @* 하단 링크 *@
     <div class="flex items-center justify-center gap-4 mt-6 text-sm text-slate-500">

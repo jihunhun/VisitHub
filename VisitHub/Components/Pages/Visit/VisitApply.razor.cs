@@ -6,7 +6,6 @@ using VisitHub.Components.Shared;
 using VisitHub.Domains.Users;
 using VisitHub.Domains.Visit;
 using VisitHub.Models;
-using VisitHub.Services.Mock;
 
 namespace VisitHub.Components.Pages.Visit;
 
@@ -53,11 +52,11 @@ public partial class VisitApply
         // 방문자 유형 목록 로드
         VisitorTypes = await VisitService.GetVisitorTypesAsync();
 
-        // DRAFT 이어서 작성: 기존 데이터 로드
+        // DRAFT 이어서 작성: 기존 데이터 로드 (본인이 작성한 임시저장 건만 허용)
         if (ReserveId.HasValue)
         {
             var existing = await VisitService.GetVisitDetailAsync(ReserveId.Value);
-            if (existing != null && existing.StatusCode == "DRAFT")
+            if (existing != null && existing.StatusCode == "DRAFT" && existing.ApplicantUserId == userId)
             {
                 Model.ReserveId = ReserveId;
                 Model.Purpose = existing.Purpose ?? string.Empty;
@@ -119,7 +118,7 @@ public partial class VisitApply
         var userId = await GetCurrentUserIdAsync();
 
         if (Model.ReserveId.HasValue)
-            // "PENDING" 요청: MockVisitService가 결재라인 유무에 따라 PENDING/APPROVED 결정
+            // "PENDING" 요청: VisitService가 결재라인 유무에 따라 PENDING/APPROVED 결정
             await VisitService.UpdateVisitAsync(Model.ReserveId.Value, Model, "PENDING");
         else
             await VisitService.CreateVisitAsync(Model, userId, "PENDING");

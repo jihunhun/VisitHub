@@ -20,6 +20,7 @@
             <p class="text-sm text-slate-500 mb-4">정보 수정을 위해 현재 등록된 이메일로 인증을 진행합니다.</p>
             <EmailVerificationBox PurposeCode="EmailPurposeCode.ProfileUpdate"
                                   InitialEmail="@CurrentUser?.Email"
+                                  ValidateEmail="ValidateCurrentEmail"
                                   OnVerified="OnEmailVerified"/>
         </div>
     }
@@ -52,10 +53,6 @@
                     <label class="form-label">연락처</label>
                     <InputText @bind-Value="ProfileModel.Mobile" placeholder="010-0000-0000" class="form-input"/>
                 </div>
-                <div class="form-group">
-                    <label class="form-label">생년월일</label>
-                    <InputDate @bind-Value="ProfileModel.BirthDate" class="form-input"/>
-                </div>
             </div>
 
             @* 이메일 변경 (선택 - 재인증 필요) *@
@@ -63,7 +60,9 @@
                 <h2 class="text-base font-semibold text-slate-800 mb-2">이메일 변경</h2>
                 <p class="text-sm text-slate-500 mb-4">이메일을 변경하려면 새 이메일로 인증을 진행하세요.</p>
                 <p class="text-sm text-slate-600 mb-3">현재 이메일: <strong>@CurrentUser?.Email</strong></p>
-                <EmailVerificationBox PurposeCode="EmailPurposeCode.EmailChange" OnVerified="OnNewEmailVerified"/>
+                <EmailVerificationBox PurposeCode="EmailPurposeCode.EmailChange"
+                                      ValidateEmail="ValidateNewEmail"
+                                      OnVerified="OnNewEmailVerified"/>
             </div>
 
             <div class="flex justify-between">
@@ -73,6 +72,49 @@
                 <button type="submit" disabled="@IsLoading" class="btn btn-primary px-8">
                     @(IsLoading ? "저장 중..." : "저장")
                 </button>
+            </div>
+        </EditForm>
+
+        @* 비밀번호 변경 (기본 정보 저장과 별도로 처리) *@
+        <EditForm Model="PasswordModel" OnValidSubmit="HandleChangePasswordAsync" class="mt-4">
+            <DataAnnotationsValidator/>
+
+            <div class="card p-6">
+                <h2 class="text-base font-semibold text-slate-800 mb-2">비밀번호 변경</h2>
+                <p class="text-sm text-slate-500 mb-4">변경하면 다른 기기에서는 자동으로 로그아웃됩니다.</p>
+
+                <div class="form-group">
+                    <label class="form-label">현재 비밀번호 <span class="text-red-500">*</span></label>
+                    <InputText type="password"
+                               @bind-Value="PasswordModel.CurrentPassword"
+                               class="form-input"
+                               autocomplete="current-password"/>
+                    <ValidationMessage For="@(() => PasswordModel.CurrentPassword)" class="validation-message"/>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">새 비밀번호 <span class="text-red-500">*</span></label>
+                    <InputText type="password"
+                               @bind-Value="PasswordModel.NewPassword"
+                               placeholder="6자 이상"
+                               class="form-input"
+                               autocomplete="new-password"/>
+                    <ValidationMessage For="@(() => PasswordModel.NewPassword)" class="validation-message"/>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">새 비밀번호 확인 <span class="text-red-500">*</span></label>
+                    <InputText type="password"
+                               @bind-Value="PasswordModel.ConfirmPassword"
+                               placeholder="비밀번호를 다시 입력하세요"
+                               class="form-input"
+                               autocomplete="new-password"/>
+                    <ValidationMessage For="@(() => PasswordModel.ConfirmPassword)" class="validation-message"/>
+                </div>
+
+                <div class="flex justify-end">
+                    <button type="submit" disabled="@IsPasswordLoading" class="btn btn-primary px-8">
+                        @(IsPasswordLoading ? "변경 중..." : "비밀번호 변경")
+                    </button>
+                </div>
             </div>
         </EditForm>
     }

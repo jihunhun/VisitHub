@@ -1,9 +1,11 @@
 using System.Security.Claims;
+using System.Threading.RateLimiting;
 using CryptoManager.Cryptography.Interfaces;
 using CryptoManager.Extensions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using VisitHub.Auth;
 using VisitHub.Components;
@@ -12,7 +14,6 @@ using VisitHub.Infrastructure.Data;
 using VisitHub.Infrastructure.Data.BaseRepositoris;
 using VisitHub.Infrastructure.Data.Entities;
 using VisitHub.Infrastructure.Data.UnitOfWork;
-using VisitHub.Services.Mock;
 using Resend;
 using VisitHub.Domains.ApprovalLines;
 using VisitHub.Domains.Email;
@@ -59,30 +60,55 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.LogoutPath = "/auth/signout";
         options.ExpireTimeSpan = TimeSpan.FromDays(7);
         options.SlidingExpiration = true;
+
+        // 쿠키 보안 옵션: JS 접근 차단, 외부 사이트 요청 시 쿠키 미전송, 운영 환경은 HTTPS 전용
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+            ? CookieSecurePolicy.SameAsRequest
+            : CookieSecurePolicy.Always;
+
+        // 요청마다 세션 폐기/계정 비활성화 확인, 사용자 정보 변경 시 클레임 갱신
+        options.Events.OnValidatePrincipal = UserSessionValidator.ValidatePrincipalAsync;
     });
 
 builder.Services.AddAuthorization();
+
+// 세션 유효성 검증 (쿠키 인증 이벤트 + Blazor 회로 재검증에서 사용)
+builder.Services.AddScoped<UserSessionValidator>();
+
+// ─── 로그인 요청 제한 ─────────────────────────────────────────────────────────
+// IP당 1분에 5회까지 로그인 요청 허용, 초과 시 로그인 페이지로 이동
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddPolicy(AuthEndpoints.LoginRateLimitPolicy, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.OnRejected = (context, _) =>
+    {
+        context.HttpContext.Response.Redirect(AuthEndpoints.BuildLoginUrl("too-many-requests", null));
+        return ValueTask.CompletedTask;
+    };
+});
 
 // Blazor의 CascadingAuthenticationState 사용을 위해 필요
 // AuthorizeView, [Authorize] 어트리뷰트 모두 이 서비스 기반으로 동작
 builder.Services.AddCascadingAuthenticationState();
 
-// Cookie 인증 상태 프로바이더 (로그인 상태 관리)
-builder.Services.AddHttpContextAccessor();
+// Cookie 인증 상태 프로바이더 (로그인 상태 관리 + 회로 접속 중 주기적 세션 재검증)
 builder.Services.AddScoped<CookieAuthStateProvider>();
 builder.Services.AddScoped<AuthenticationStateProvider>(sp =>
     sp.GetRequiredService<CookieAuthStateProvider>());
 
 // 비회원 이메일 인증 상태 (회로 단위 유지, 쿠키 미사용)
 builder.Services.AddScoped<GuestAccessState>();
-
-// ─── Mock 서비스 ───────────────────────────────────────────────────────────────
-// 백엔드 미완성 단계에서 정적 in-memory 데이터로 UI 동작 확인
-// 실제 DB 연동 시 각 인터페이스의 실제 구현체로 교체
-builder.Services.AddScoped<IMockAuthService, MockAuthService>();
-builder.Services.AddScoped<IMockVisitService, MockVisitService>();
-builder.Services.AddScoped<IMockUserManageService, MockUserManageService>();
-builder.Services.AddScoped<IMockApprovalService, MockApprovalService>();
 
 var app = builder.Build();
 
@@ -99,6 +125,7 @@ app.UseHttpsRedirection();
 // 인증/인가 미들웨어 (UseRouting 이후, UseEndpoints 이전에 위치해야 함)
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapAuthEndpoints();
 

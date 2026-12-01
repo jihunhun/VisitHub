@@ -22,6 +22,15 @@ public interface IUserService
     /// <summary>유저 패스워드 변경</summary>
     Task UpdateUserPassword(string email, string password);
 
+    /// <summary>내 정보 수정 (이름, 연락처)</summary>
+    Task<bool> UpdateProfileAsync(int userId, string name, string? mobile);
+
+    /// <summary>내 비밀번호 변경 (현재 비밀번호 확인 후 변경, 현재 세션 외 로그인 세션 폐기)</summary>
+    Task<bool> ChangePasswordAsync(int userId, string currentPassword, string newPassword, Guid? currentSessionId);
+
+    /// <summary>이메일 변경 (새 이메일 인증 완료 후 호출)</summary>
+    Task<bool> ChangeEmailAsync(int userId, string newEmail);
+
     /// <summary>유저 조회</summary>
     Task<List<UserDto>> GetAllUsersAsync(string? keyword = null, bool adminOnly = false);
 

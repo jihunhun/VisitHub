@@ -147,25 +147,17 @@ public class VisitService : IVisitService
 
                 if (applicantUserId != null && i == 0)
                 {
-                    var existing = await _db.Visitors.Query()
-                        .Where(v => v.UserId == applicantUserId)
-                        .FirstOrDefaultAsync();
-                    if (existing != null)
+                    // 회원 대표 방문자: 신청 시점의 정보를 보존하기 위해 매번 새로 저장
+                    // (Visitor.UserId로 연결해 재사용하면 내 정보 수정 시 과거 신청 기록까지 바뀜)
+                    visitor = new Visitor
                     {
-                        visitor = existing; // 재사용, AddAsync 호출 안 함
-                    }
-                    else
-                    {
-                        visitor = new Visitor
-                        {
-                            Name = v.Name,
-                            Email = v.Email,
-                            Mobile = v.Mobile,
-                            BirthDate = v.BirthDate,
-                            InsertDate = DateTime.UtcNow,
-                        };
-                        await _db.Visitors.AddAsync(visitor); // 신규일 때만
-                    }
+                        Name = v.Name,
+                        Email = v.Email,
+                        Mobile = v.Mobile,
+                        BirthDate = v.BirthDate,
+                        InsertDate = DateTime.UtcNow,
+                    };
+                    await _db.Visitors.AddAsync(visitor);
                 }
                 else
                 {
@@ -313,25 +305,17 @@ public class VisitService : IVisitService
 
                 if (applicantUserId != null && i == 0)
                 {
-                    var existing = await _db.Visitors.Query()
-                        .Where(v => v.UserId == applicantUserId)
-                        .FirstOrDefaultAsync();
-                    if (existing != null)
+                    // 회원 대표 방문자: 신청 시점의 정보를 보존하기 위해 매번 새로 저장
+                    // (Visitor.UserId로 연결해 재사용하면 내 정보 수정 시 과거 신청 기록까지 바뀜)
+                    visitor = new Visitor
                     {
-                        visitor = existing; // 재사용, AddAsync 호출 안 함
-                    }
-                    else
-                    {
-                        visitor = new Visitor
-                        {
-                            Name = v.Name,
-                            Email = v.Email,
-                            Mobile = v.Mobile,
-                            BirthDate = v.BirthDate,
-                            InsertDate = DateTime.UtcNow,
-                        };
-                        await _db.Visitors.AddAsync(visitor); // 신규일 때만
-                    }
+                        Name = v.Name,
+                        Email = v.Email,
+                        Mobile = v.Mobile,
+                        BirthDate = v.BirthDate,
+                        InsertDate = DateTime.UtcNow,
+                    };
+                    await _db.Visitors.AddAsync(visitor);
                 }
                 else
                 {

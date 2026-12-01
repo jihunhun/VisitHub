@@ -1,48 +1,28 @@
 using Microsoft.AspNetCore.Components;
-using VisitHub.Auth;
-using VisitHub.Domains.Users;
-using VisitHub.Models;
-using VisitHub.Services.Mock;
 
 namespace VisitHub.Components.Pages.Auth;
 
-/// <summary>Login 페이지 code-behind</summary>
+/// <summary>
+/// Login 페이지 code-behind.
+/// 로그인 처리는 /auth/signin(POST)에서 하며, 이 페이지는 실패 사유만 표시한다.
+/// </summary>
 public partial class Login
 {
-    [Inject] private IUserService UserService { get; set; } = default!;
-    [Inject] private NavigationManager Navigation { get; set; } = default!;
-
+    /// <summary>로그인 후 돌아갈 경로 (RedirectToLogin에서 전달)</summary>
     [Parameter]
     [SupplyParameterFromQuery]
     public string? ReturnUrl { get; set; }
 
-    private LoginModel Model { get; set; } = new();
-    private bool IsLoading { get; set; }
-    private string? ErrorMessage { get; set; }
+    /// <summary>로그인 실패 사유 코드 (/auth/signin에서 전달)</summary>
+    [Parameter]
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
 
-    private async Task HandleLoginAsync()
+    private string? ErrorMessage => Error switch
     {
-        IsLoading = true;
-        ErrorMessage = null;
-
-        var result = await UserService.ValidateLoginAsync(Model.LoginId, Model.Password);
-
-        if (result.IsSuccess && result.User != null)
-        {
-            // 인증 상태 업데이트 (EscapeDataString)
-            Navigation.NavigateTo(
-                $"/auth/signin" +
-                $"?userId={result.User.UserId}" +
-                $"&name={Uri.EscapeDataString(result.User.Name)}" +
-                $"&gradeCode={Uri.EscapeDataString(result.User.GradeCode)}" +
-                $"&email={Uri.EscapeDataString(result.User.Email)}",
-                forceLoad: true
-            );
-        }
-        else
-        {
-            ErrorMessage = result.ErrorMessage ?? "로그인에 실패했습니다.";
-            IsLoading = false;
-        }
-    }
+        "invalid" => "아이디 또는 비밀번호가 올바르지 않습니다.",
+        "too-many-requests" => "로그인 시도가 너무 많습니다. 1분 후 다시 시도해주세요.",
+        null or "" => null,
+        _ => "로그인에 실패했습니다."
+    };
 }

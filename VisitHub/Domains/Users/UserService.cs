@@ -346,6 +346,149 @@ public class UserService : IUserService
 
     #endregion
 
+    #region 내 정보 수정
+
+    /// <summary>
+    /// 내 정보 수정 (이름, 연락처)
+    /// 방문 신청의 방문자 정보(Visitor)는 신청 시점 기록이므로 함께 수정하지 않는다.
+    /// </summary>
+    /// <param name="userId"></param>
+    /// <param name="name"></param>
+    /// <param name="mobile"></param>
+    /// <returns></returns>
+    public async Task<bool> UpdateProfileAsync(int userId, string name, string? mobile)
+    {
+        try
+        {
+            User? user = await _db.Users.FindAsync(userId);
+            if (user is null) return false;
+
+            user.Name = name;
+            user.Mobile = mobile;
+            user.UpdateDate = DateTime.Now;
+
+            _db.Users.Update(user);
+            await _db.SaveChangesAsync();
+
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            throw;
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException("정보 수정 중 오류가 발생했습니다.", ex);
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException("정보 수정 중 알 수 없는 오류가 발생했습니다.", ex);
+        }
+    }
+
+    /// <summary>
+    /// 내 비밀번호 변경
+    /// 현재 비밀번호를 확인한 뒤 변경하고, 다른 기기의 로그인 세션은 모두 폐기한다.
+    /// (현재 사용 중인 세션은 유지)
+    /// </summary>
+    /// <param name="userId"></param>
+    /// <param name="currentPassword"></param>
+    /// <param name="newPassword"></param>
+    /// <param name="currentSessionId"></param>
+    /// <returns></returns>
+    public async Task<bool> ChangePasswordAsync(int userId, string currentPassword, string newPassword, Guid? currentSessionId)
+    {
+        try
+        {
+            User? user = await _db.Users.FindAsync(userId);
+            if (user is null) return false;
+
+            if (!_hashProvider.VerifyHash(currentPassword, user.PasswordHash ?? string.Empty))
+            {
+                throw new InvalidOperationException("현재 비밀번호가 올바르지 않습니다.");
+            }
+
+            user.PasswordHash = _hashProvider.ComputeHash(newPassword);
+            user.PasswordChangeDate = DateTime.Now;
+            user.UpdateDate = DateTime.Now;
+            _db.Users.Update(user);
+
+            // 다른 기기의 로그인 세션 폐기
+            var otherSessions = await _db.UserSessions.Query()
+                .Where(s => s.UserId == userId && s.RevokedAt == null && s.SessionId != currentSessionId)
+                .ToListAsync();
+
+            foreach (var session in otherSessions)
+            {
+                session.RevokedAt = DateTime.UtcNow;
+                session.RevokeReason = "PASSWORD_CHANGED";
+                _db.UserSessions.Update(session);
+            }
+
+            await _db.SaveChangesAsync();
+
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            throw;
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException("비밀번호 변경 중 오류가 발생했습니다.", ex);
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException("비밀번호 변경 중 알 수 없는 오류가 발생했습니다.", ex);
+        }
+    }
+
+    /// <summary>
+    /// 이메일 변경 (새 이메일 인증 완료 후 호출)
+    /// </summary>
+    /// <param name="userId"></param>
+    /// <param name="newEmail"></param>
+    /// <returns></returns>
+    public async Task<bool> ChangeEmailAsync(int userId, string newEmail)
+    {
+        try
+        {
+            User? user = await _db.Users.FindAsync(userId);
+            if (user is null) return false;
+
+            var isDuplicate = await _db.Users.Query()
+                .AnyAsync(u => u.Email == newEmail && u.UserId != userId);
+
+            if (isDuplicate)
+            {
+                throw new InvalidOperationException("이미 사용 중인 이메일입니다.");
+            }
+
+            user.Email = newEmail;
+            user.EmailVerified = true;
+            user.UpdateDate = DateTime.Now;
+
+            _db.Users.Update(user);
+            await _db.SaveChangesAsync();
+
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            throw;
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException("이메일 변경 중 오류가 발생했습니다.", ex);
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException("이메일 변경 중 알 수 없는 오류가 발생했습니다.", ex);
+        }
+    }
+
+    #endregion
+
     #region 어드민 유저 생성
 
     /// <summary>
