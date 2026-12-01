@@ -64,7 +64,7 @@
                         </div>
                         <div class="form-group">
                             <label class="form-label">연락처 <span class="text-red-500">*</span></label>
-                            <InputText @bind-Value="Model.Visitors[0].Mobile"
+                            <InputText @bind-Value="Model.Visitors[0].Mobile" type="tel" inputmode="numeric" maxlength="13" data-phone
                                        placeholder="010-0000-0000"
                                        class="form-input"/>
                             <ValidationMessage For="@(() => Model.Visitors[0].Mobile)" class="validation-message"/>

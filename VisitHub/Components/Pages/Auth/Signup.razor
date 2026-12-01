@@ -66,7 +66,7 @@
         @* 연락처 *@
         <div class="form-group">
             <label class="form-label">연락처</label>
-            <InputText @bind-Value="Model.Mobile"
+            <InputText @bind-Value="Model.Mobile" type="tel" inputmode="numeric" maxlength="13" data-phone
                        placeholder="010-0000-0000"
                        class="form-input"/>
         </div>

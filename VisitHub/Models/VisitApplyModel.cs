@@ -13,11 +13,20 @@ public class VisitApplyModel
     [MaxLength(100)]
     public string VisitLocation { get; set; } = string.Empty;
 
+    /// <summary>방문 시작일시 (기본값: 현재 시각 기준 다음 정각, 미지정 시 0001년으로 표시되는 문제 방지)</summary>
     [Required(ErrorMessage = "방문 시작일을 선택해주세요.")]
-    public DateTime StartVisitDate { get; set; }
+    public DateTime StartVisitDate { get; set; } = NextHour();
 
+    /// <summary>방문 종료일시 (기본값: 시작일시 + 1시간)</summary>
     [Required(ErrorMessage = "방문 종료일을 선택해주세요.")]
-    public DateTime EndVisitDate { get; set; }
+    public DateTime EndVisitDate { get; set; } = NextHour().AddHours(1);
+
+    /// <summary>현재 시각 기준 다음 정각 (예: 14:25 → 15:00)</summary>
+    private static DateTime NextHour()
+    {
+        var now = DateTime.Now;
+        return new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddHours(1);
+    }
 
     /// <summary>방문자 목록 (최소 1명 이상)</summary>
     public List<VisitorInputModel> Visitors { get; set; } = new() { new VisitorInputModel() };

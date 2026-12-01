@@ -10,11 +10,13 @@
     <div>
         @*<label class="form-label">이메일 <span class="text-red-500">*</span></label>*@
         <div class="flex gap-2">
+            @* data-enter-click: 엔터 시 옆의 발송 버튼 클릭 (input-helpers.js) *@
             <input type="email"
                    @bind="Email"
                    @bind:event="oninput"
                    disabled="@IsVerified"
                    placeholder="example@email.com"
+                   data-enter-click
                    class="form-input flex-1" />
             <button type="button"
                     @onclick="SendCodeAsync"
@@ -42,11 +44,16 @@
         <div>
             <label class="form-label">인증 코드</label>
             <div class="flex gap-2">
+                @* 엔터 시 확인 버튼 클릭, 6자리 입력 후에도 다른 칸으로 이동하지 않음 *@
                 <input type="text"
                        @bind="InputCode"
                        @bind:event="oninput"
                        placeholder="6자리 코드 입력"
                        maxlength="6"
+                       inputmode="numeric"
+                       autocomplete="one-time-code"
+                       data-enter-click
+                       data-no-auto-next
                        class="form-input flex-1 tracking-widest text-center text-lg font-mono" />
                 <button type="button"
                         @onclick="VerifyCodeAsync"
