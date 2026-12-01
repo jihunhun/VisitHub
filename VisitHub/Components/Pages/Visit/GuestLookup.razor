@@ -36,7 +36,12 @@
                         @GuestEmail 의 신청 내역
                         <span class="ml-2 text-sm font-normal text-slate-500">(@(Visits.Count)건)</span>
                     </h2>
-                    <a href="/visit/guest" class="btn btn-primary text-sm px-4 py-1.5">새 신청</a>
+                    <div class="flex items-center gap-2">
+                        <button type="button" @onclick="ResetVerification" class="btn btn-secondary text-sm px-4 py-1.5">
+                            다른 이메일로 인증
+                        </button>
+                        <a href="/visit/guest" class="btn btn-primary text-sm px-4 py-1.5">새 신청</a>
+                    </div>
                 </div>
 
                 @if (!Visits.Any())

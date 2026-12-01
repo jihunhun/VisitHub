@@ -34,15 +34,34 @@ public partial class GuestApply
         // 인증된 이메일을 방문자 이메일 기본값으로 설정
         Model.Visitors[0].Email = email;
         IsEmailVerified = true;
+        ErrorMessage = null;
 
         // 인증 상태 저장 (조회/상세 페이지에서 재사용)
         GuestAccess.SetVerified(email);
+    }
+
+    /// <summary>인증 해제 후 이메일 인증 단계로 복귀 (입력한 신청 정보는 유지)</summary>
+    private void ResetVerification()
+    {
+        GuestAccess.Clear();
+        GuestEmail = string.Empty;
+        IsEmailVerified = false;
+        ErrorMessage = null;
     }
 
     private async Task HandleSubmitAsync()
     {
         IsLoading = true;
         ErrorMessage = null;
+
+        // 신청서 작성 중 인증 유효 시간이 지난 경우 재인증 요구 (입력한 신청 정보는 유지)
+        if (!GuestAccess.CanAccess(GuestEmail))
+        {
+            ResetVerification();
+            ErrorMessage = "인증 시간이 만료되었습니다. 이메일 인증 후 다시 신청해주세요.";
+            IsLoading = false;
+            return;
+        }
 
         try
         {

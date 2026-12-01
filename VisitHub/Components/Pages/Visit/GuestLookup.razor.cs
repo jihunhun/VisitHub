@@ -43,6 +43,16 @@ public partial class GuestLookup
         await LoadVisitsAsync(email);
     }
 
+    /// <summary>인증 해제 후 이메일 인증 단계로 복귀</summary>
+    private void ResetVerification()
+    {
+        GuestAccess.Clear();
+        IsVerified = false;
+        GuestEmail = string.Empty;
+        InitialEmail = string.Empty;
+        Visits = new();
+    }
+
     /// <summary>인증된 이메일의 신청 목록 조회</summary>
     private async Task LoadVisitsAsync(string email)
     {
