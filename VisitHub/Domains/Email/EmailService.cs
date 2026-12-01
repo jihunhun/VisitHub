@@ -34,7 +34,7 @@ public class EmailService : IEmailService
     public async Task SendVerificationCodeAsync(string toEmail, string code)
     {
         var message = new EmailMessage();
-        message.From = "Acme <onboarding@resend.dev>";
+        message.From = "Acme <onboarding@visithub.dev>";
         message.To.Add(toEmail);
         message.Subject = "이메일 인증 코드";
         message.HtmlBody = $"<p>인증 코드: <strong>{code}</strong></p>";
