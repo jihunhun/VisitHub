@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using CryptoManager.Cryptography.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using VisitHub.Infrastructure.Data.Entities;
 using VisitHub.Infrastructure.Data.UnitOfWork;
@@ -10,12 +8,10 @@ namespace VisitHub.Domains.Visit;
 public class VisitService : IVisitService
 {
     private readonly IUnitOfWork _db;
-    private readonly IHashProvider _hashProvider;
-    
-    public  VisitService(IUnitOfWork db,  IHashProvider hashProvider)
+
+    public  VisitService(IUnitOfWork db)
     {
         _db = db;
-        _hashProvider = hashProvider;
     }
     
     /// <summary>
@@ -113,6 +109,21 @@ public class VisitService : IVisitService
 
         return result.Select(ToVisitRserveDto).ToList();
     }
+
+    /// <summary>
+    /// 비회원 방문신청 조회
+    /// </summary>
+    /// <param name="guestEmail"></param>
+    /// <returns></returns>
+    public async Task<List<VisitReserveDto>> GetGuestVisitsAsync(string guestEmail)
+    {
+        var result = await _db.VisitReserve.Query()
+            .Where(v => v.ApplicantUserId == null && v.GuestEmail == guestEmail)
+            .OrderByDescending(v => v.InsertDate)
+            .ToListAsync();
+
+        return result.Select(ToVisitRserveDto).ToList();
+    }
     
     public async Task<int> CreateVisitAsync(VisitApplyModel model, int? applicantUserId, string statusCode)
     {
@@ -195,8 +206,6 @@ public class VisitService : IVisitService
                 GuestName = applicantUserId == null ? model.Visitors[0].Name : null,
                 GuestEmail = applicantUserId == null ? model.Visitors[0].Email : null,
                 GuestMobile = applicantUserId == null ? model.Visitors[0].Mobile : null,
-                GuestAccessTokenHash = (applicantUserId == null && statusCode == "PENDING") ? _hashProvider.ComputeHash(CreateToken()) : null,
-                GuestTokenExpiresAt = (applicantUserId == null && statusCode == "PENDING") ? model.StartVisitDate.Date.AddDays(-1) : null,
                 CurrentApprovalStep = finalStatus == "PENDING" ? 1 : 0,
                 RequiredApprovalCount = approvalLines.Count,
                 InsertDate = DateTime.UtcNow,
@@ -282,12 +291,6 @@ public class VisitService : IVisitService
             vr.StatusCode = finalStatus;
             vr.CurrentApprovalStep = finalStatus == "PENDING" ? 1 : 0;
             vr.RequiredApprovalCount = approvalLines.Count;
-            vr.GuestAccessTokenHash = (applicantUserId == null && finalStatus == "PENDING")
-                ? _hashProvider.ComputeHash(CreateToken())
-                : null;
-            vr.GuestTokenExpiresAt = (applicantUserId == null && finalStatus == "PENDING")
-                ? model.StartVisitDate.Date.AddDays(-1)
-                : null;
             vr.UpdateDate = DateTime.UtcNow;
             
             
@@ -595,13 +598,4 @@ public class VisitService : IVisitService
         Email = v.Email,
         Mobile = v.Mobile,
     };
-
-    private static string CreateToken()
-    {
-        var bytes = new byte[32];
-        RandomNumberGenerator.Fill(bytes);
-        var rawToken = Convert.ToBase64String(bytes).Replace("+", "-").Replace("/", "_").TrimEnd('=');
-
-        return rawToken;
-    }
 }

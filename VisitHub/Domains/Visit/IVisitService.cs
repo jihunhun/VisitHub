@@ -16,6 +16,9 @@ public interface IVisitService
     /// <summary>내 방문신청 조회</summary>
     Task<List<VisitReserveDto>> GetMyVisitsAsync(int userId);
 
+    /// <summary>비회원 방문신청 조회 (인증된 이메일 기준)</summary>
+    Task<List<VisitReserveDto>> GetGuestVisitsAsync(string guestEmail);
+
     /// <summary>방문 신청 생성 (DRAFT 또는 PENDING/APPROVED)</summary>
     Task<int> CreateVisitAsync(VisitApplyModel model, int? applicantUserId, string statusCode);
 

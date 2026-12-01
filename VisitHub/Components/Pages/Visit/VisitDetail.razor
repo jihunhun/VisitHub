@@ -2,7 +2,17 @@
 
 <PageTitle>방문 신청 상세 - VisitHub</PageTitle>
 
-@if (Visit == null)
+@if (!string.IsNullOrEmpty(ErrorMessage))
+{
+    @* 존재하지 않거나 조회 권한이 없는 경우 *@
+    <div class="flex flex-col items-center justify-center h-64 gap-4">
+        <p class="text-slate-500">@ErrorMessage</p>
+        <button @onclick="GoBack" class="btn btn-secondary text-sm">
+            ← 목록으로
+        </button>
+    </div>
+}
+else if (Visit == null)
 {
     <div class="flex items-center justify-center h-64">
         <p class="text-slate-400">데이터를 불러오는 중...</p>

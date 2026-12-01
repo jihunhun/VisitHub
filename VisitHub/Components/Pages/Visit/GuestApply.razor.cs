@@ -1,24 +1,31 @@
 using Microsoft.AspNetCore.Components;
+using VisitHub.Auth;
+using VisitHub.Domains.Visit;
 using VisitHub.Models;
-using VisitHub.Services.Mock;
 
 namespace VisitHub.Components.Pages.Visit;
 
 /// <summary>비회원 방문 신청 페이지 code-behind</summary>
 public partial class GuestApply
 {
-    [Inject] private IMockVisitService VisitService { get; set; } = default!;
+    [Inject] private IVisitService VisitService { get; set; } = default!;
+    [Inject] private GuestAccessState GuestAccess { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
 
     private VisitApplyModel Model { get; set; } = new();
     private bool IsEmailVerified { get; set; }
     private string GuestEmail { get; set; } = string.Empty;
     private bool IsLoading { get; set; }
+    private string? ErrorMessage { get; set; }
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         // 비회원의 이메일을 방문자 이메일에도 사용하기 위해 기본값 설정
         Model.Visitors[0].IsPrimary = true;
+
+        // 같은 회로에서 이미 이메일 인증을 마친 경우 인증 단계 생략
+        if (GuestAccess.IsVerified)
+            OnEmailVerified(GuestAccess.VerifiedEmail!);
     }
 
     private void OnEmailVerified(string email)
@@ -27,14 +34,27 @@ public partial class GuestApply
         // 인증된 이메일을 방문자 이메일 기본값으로 설정
         Model.Visitors[0].Email = email;
         IsEmailVerified = true;
+
+        // 인증 상태 저장 (조회/상세 페이지에서 재사용)
+        GuestAccess.SetVerified(email);
     }
 
     private async Task HandleSubmitAsync()
     {
         IsLoading = true;
+        ErrorMessage = null;
 
-        // 비회원 신청: ApplicantUserId = null, PENDING으로 신청 (결재라인에 따라 자동 처리)
-        await VisitService.CreateVisitAsync(Model, applicantUserId: null, statusCode: "PENDING");
+        try
+        {
+            // 비회원 신청: ApplicantUserId = null, PENDING으로 신청 (결재라인 유무에 따라 PENDING/APPROVED 결정)
+            await VisitService.CreateVisitAsync(Model, applicantUserId: null, statusCode: "PENDING");
+        }
+        catch (InvalidOperationException ex)
+        {
+            ErrorMessage = ex.Message;
+            IsLoading = false;
+            return;
+        }
 
         // 신청 완료 후 비회원 조회 페이지로 이동
         Navigation.NavigateTo($"/visit/guest/lookup?email={Uri.EscapeDataString(GuestEmail)}");

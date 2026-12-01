@@ -71,7 +71,10 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CookieAuthStateProvider>();
 builder.Services.AddScoped<AuthenticationStateProvider>(sp =>
-    sp.GetRequiredService<CookieAuthStateProvider>()); 
+    sp.GetRequiredService<CookieAuthStateProvider>());
+
+// 비회원 이메일 인증 상태 (회로 단위 유지, 쿠키 미사용)
+builder.Services.AddScoped<GuestAccessState>();
 
 // ─── Mock 서비스 ───────────────────────────────────────────────────────────────
 // 백엔드 미완성 단계에서 정적 in-memory 데이터로 UI 동작 확인

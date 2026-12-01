@@ -87,6 +87,13 @@
                     </div>
                 </div>
 
+                @if (!string.IsNullOrEmpty(ErrorMessage))
+                {
+                    <div class="mb-4 p-3 bg-red-50 border border-red-100 rounded-lg text-sm text-red-700">
+                        @ErrorMessage
+                    </div>
+                }
+
                 <div class="flex justify-between">
                     <a href="/visit/start" class="btn btn-secondary">취소</a>
                     <button type="submit" disabled="@IsLoading" class="btn btn-primary px-8">
