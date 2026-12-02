@@ -70,3 +70,49 @@
         if (index >= 0 && index < fields.length - 1) fields[index + 1].focus();
     }
 })();
+
+// ─── 로그인 실패 시 아이디 유지 ──────────────────────────────────────────
+// 로그인은 서버 POST 후 /login?error=... 로 다시 돌아오므로 입력값이 모두 사라진다.
+// 아이디는 URL에 남기지 않기 위해 탭 단위 저장소(sessionStorage)에 잠시 보관했다가 복원하고,
+// 비밀번호 칸에 포커스를 준다. (Login 컴포넌트의 OnAfterRenderAsync에서 restore 호출)
+window.visitHubLogin = (function () {
+    "use strict";
+
+    var KEY = "visithub:loginId";
+
+    // 로그인 폼 제출 직전에 아이디 보관 (form[data-remember-login])
+    document.addEventListener("submit", function (e) {
+        var form = e.target;
+        if (!form.matches || !form.matches("form[data-remember-login]")) return;
+
+        var loginId = form.querySelector("input[name=loginId]");
+        try { sessionStorage.setItem(KEY, loginId ? loginId.value : ""); } catch (err) { /* 무시 */ }
+    }, true);
+
+    return {
+        /**
+         * 로그인 페이지 표시 후 호출.
+         * keepLoginId가 true(아이디/비밀번호 오류 등)이면 보관한 아이디를 채우고 비밀번호 칸에 포커스,
+         * 아니면 보관값을 지우고 아이디 칸에 포커스.
+         */
+        restore: function (keepLoginId) {
+            var loginId = document.getElementById("loginId");
+            var password = document.getElementById("password");
+            if (!loginId || !password) return;
+
+            var saved = null;
+            try {
+                saved = sessionStorage.getItem(KEY);
+                if (!keepLoginId) sessionStorage.removeItem(KEY);
+            } catch (err) { /* 무시 */ }
+
+            if (keepLoginId && saved) {
+                loginId.value = saved;
+                password.value = "";
+                password.focus();
+            } else {
+                loginId.focus();
+            }
+        }
+    };
+})();
