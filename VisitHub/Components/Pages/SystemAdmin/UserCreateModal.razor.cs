@@ -2,6 +2,7 @@ using ClosedXML.Excel;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using VisitHub.Domains.Users;
+using VisitHub.Infrastructure.Helpers;
 using VisitHub.Models;
 
 namespace VisitHub.Components.Pages.SystemAdmin;
@@ -227,7 +228,8 @@ public partial class UserCreateModal
                 Password = password,
                 Name = name ?? "",
                 Email = email,
-                Mobile = mobile,
+                // 하이픈 없는 번호(01012345678)도 000-0000-0000 형식으로 맞춰서 미리보기에 표시
+                Mobile = string.IsNullOrWhiteSpace(mobile) ? null : PhoneNumber.ForDisplay(mobile),
                 GradeCode = NormalizeGradeCode(gradeCode)
             };
 
@@ -260,6 +262,11 @@ public partial class UserCreateModal
             {
                 row.IsValid = false;
                 row.ErrorMessage = "생년월일 형식이 올바르지 않습니다. (YYYY-MM-DD)";
+            }
+            else if (!string.IsNullOrWhiteSpace(mobile) && PhoneNumber.TryFormat(mobile) == null)
+            {
+                row.IsValid = false;
+                row.ErrorMessage = "연락처 형식이 올바르지 않습니다. (숫자 10~11자리)";
             }
             else
             {

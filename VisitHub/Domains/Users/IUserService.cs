@@ -28,8 +28,14 @@ public interface IUserService
     /// <summary>내 비밀번호 변경 (현재 비밀번호 확인 후 변경, 현재 세션 외 로그인 세션 폐기)</summary>
     Task<bool> ChangePasswordAsync(int userId, string currentPassword, string newPassword, Guid? currentSessionId);
 
-    /// <summary>이메일 변경 (새 이메일 인증 완료 후 호출)</summary>
-    Task<bool> ChangeEmailAsync(int userId, string newEmail);
+    /// <summary>
+    /// 이메일 등록/변경/인증 (새 이메일 인증 완료 후 호출)
+    /// 이메일이 없거나 미인증인 계정은 현재 비밀번호가 맞아야 처리된다.
+    /// </summary>
+    Task<bool> ChangeEmailAsync(int userId, string newEmail, string? currentPassword = null);
+
+    /// <summary>현재 비밀번호 확인 (미인증 계정의 이메일 등록 전 확인용)</summary>
+    Task<bool> VerifyPasswordAsync(int userId, string password);
 
     /// <summary>유저 조회</summary>
     Task<List<UserDto>> GetAllUsersAsync(string? keyword = null, bool adminOnly = false);

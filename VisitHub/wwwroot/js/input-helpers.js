@@ -19,8 +19,19 @@
 
         e.preventDefault();
         var button = input.parentElement && input.parentElement.querySelector("button");
-        if (button && !button.disabled) button.click();
+        if (button) clickWhenEnabled(button, 10);
     });
+
+    /**
+     * 버튼이 활성화되면 클릭.
+     * 마지막 입력이 서버(Blazor)에 반영되기 전에는 버튼이 아직 비활성 상태일 수 있으므로
+     * 100ms 간격으로 최대 attempts번(약 1초) 다시 확인한다.
+     */
+    function clickWhenEnabled(button, attempts) {
+        if (!button.isConnected) return;
+        if (!button.disabled) { button.click(); return; }
+        if (attempts > 0) setTimeout(function () { clickWhenEnabled(button, attempts - 1); }, 100);
+    }
 
     // ─── 2, 3. 입력 처리 ────────────────────────────────────────────────
     document.addEventListener("input", function (e) {

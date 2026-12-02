@@ -91,6 +91,7 @@
                             <div class="form-group">
                                 <label class="form-label">연락처</label>
                                 <InputText @bind-Value="SingleModel.Mobile" type="tel" inputmode="numeric" maxlength="13" data-phone class="form-input" placeholder="선택 입력"/>
+                                <ValidationMessage For="@(() => SingleModel.Mobile)" class="validation-message"/>
                             </div>
                         </div>
 

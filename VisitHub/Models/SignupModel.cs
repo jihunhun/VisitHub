@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using VisitHub.Infrastructure.Helpers;
 
 namespace VisitHub.Models;
 
@@ -23,6 +24,8 @@ public class SignupModel
     [Required(ErrorMessage = "이메일을 입력해주세요.")]
     [EmailAddress(ErrorMessage = "올바른 이메일 형식이 아닙니다.")]
     public string Email { get; set; } = string.Empty;
+
+    [RegularExpression(PhoneNumber.Pattern, ErrorMessage = PhoneNumber.InvalidMessage)]
 
     public string? Mobile { get; set; }
 

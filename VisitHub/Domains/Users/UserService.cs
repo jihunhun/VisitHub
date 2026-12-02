@@ -2,6 +2,7 @@ using CryptoManager.Cryptography.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using VisitHub.Infrastructure.Data.Entities;
 using VisitHub.Infrastructure.Data.UnitOfWork;
+using VisitHub.Infrastructure.Helpers;
 using VisitHub.Models;
 
 namespace VisitHub.Domains.Users;
@@ -107,7 +108,7 @@ public class UserService : IUserService
                 PasswordHash = _hashProvider.ComputeHash(model.Password),
                 Name = model.Name,
                 Email = model.Email,
-                Mobile = model.Mobile,
+                Mobile = PhoneNumber.Normalize(model.Mobile),   // 000-0000-0000 형식 통일 (잘못된 번호는 예외)
                 GradeId = grade?.GradeId ?? 1,
                 EmailVerified = model.EmailVerified,
                 IsActive = true,
@@ -118,6 +119,11 @@ public class UserService : IUserService
             await _db.Users.AddAsync(newUser);
             await _db.SaveChangesAsync();
             return true;
+        }
+        catch (InvalidOperationException)
+        {
+            // 입력값 오류(연락처 형식 등)는 메시지 그대로 전달
+            throw;
         }
         catch (DbUpdateException ex)
         {
@@ -145,7 +151,8 @@ public class UserService : IUserService
     }
 
     /// <summary>
-    /// 유저 패스워드 변경
+    /// 유저 패스워드 변경 (비밀번호 찾기 재설정)
+    /// 비밀번호가 바뀌었으므로 해당 계정의 모든 로그인 세션을 폐기한다.
     /// </summary>
     /// <param name="email"></param>
     /// <param name="password"></param>
@@ -172,6 +179,10 @@ public class UserService : IUserService
             user.PasswordChangeDate = DateTime.Now;
 
             _db.Users.Update(user);
+
+            // 로그인된 모든 세션 폐기 (비밀번호를 잊은 상태에서의 재설정이므로 유지할 세션 없음)
+            await RevokeSessionsAsync(user.UserId, "PASSWORD_RESET");
+
             await _db.SaveChangesAsync();
         }
         catch (InvalidOperationException)
@@ -364,7 +375,7 @@ public class UserService : IUserService
             if (user is null) return false;
 
             user.Name = name;
-            user.Mobile = mobile;
+            user.Mobile = PhoneNumber.Normalize(mobile);   // 000-0000-0000 형식 통일 (잘못된 번호는 예외)
             user.UpdateDate = DateTime.Now;
 
             _db.Users.Update(user);
@@ -414,16 +425,7 @@ public class UserService : IUserService
             _db.Users.Update(user);
 
             // 다른 기기의 로그인 세션 폐기
-            var otherSessions = await _db.UserSessions.Query()
-                .Where(s => s.UserId == userId && s.RevokedAt == null && s.SessionId != currentSessionId)
-                .ToListAsync();
-
-            foreach (var session in otherSessions)
-            {
-                session.RevokedAt = DateTime.UtcNow;
-                session.RevokeReason = "PASSWORD_CHANGED";
-                _db.UserSessions.Update(session);
-            }
+            await RevokeSessionsAsync(userId, "PASSWORD_CHANGED", exceptSessionId: currentSessionId);
 
             await _db.SaveChangesAsync();
 
@@ -444,17 +446,43 @@ public class UserService : IUserService
     }
 
     /// <summary>
-    /// 이메일 변경 (새 이메일 인증 완료 후 호출)
+    /// 현재 비밀번호 확인 (미인증 계정이 이메일 인증코드를 받기 전 확인용)
+    /// </summary>
+    /// <param name="userId"></param>
+    /// <param name="password"></param>
+    /// <returns></returns>
+    public async Task<bool> VerifyPasswordAsync(int userId, string password)
+    {
+        var user = await _db.Users.Query()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.UserId == userId);
+
+        return user is not null && _hashProvider.VerifyHash(password, user.PasswordHash ?? string.Empty);
+    }
+
+    /// <summary>
+    /// 이메일 등록/변경/인증 (새 이메일 인증 완료 후 호출)
+    /// - 인증된 계정: 화면에서 현재 이메일로 본인 확인을 거쳤으므로 비밀번호를 요구하지 않는다.
+    /// - 이메일이 없거나 미인증인 계정: 본인 확인 없이 수정 화면에 들어오므로 현재 비밀번호가 맞아야 한다.
+    ///   (로그인된 화면을 잠깐 쓴 사람이 이메일을 바꿔 비밀번호 찾기로 계정을 가져가는 것을 방지)
+    /// - 미인증 계정이 현재 이메일로 인증하면 인증 상태만 변경된다.
     /// </summary>
     /// <param name="userId"></param>
     /// <param name="newEmail"></param>
+    /// <param name="currentPassword"></param>
     /// <returns></returns>
-    public async Task<bool> ChangeEmailAsync(int userId, string newEmail)
+    public async Task<bool> ChangeEmailAsync(int userId, string newEmail, string? currentPassword = null)
     {
         try
         {
             User? user = await _db.Users.FindAsync(userId);
             if (user is null) return false;
+
+            var isVerifiedAccount = user.EmailVerified && !string.IsNullOrEmpty(user.Email);
+            if (!isVerifiedAccount && !_hashProvider.VerifyHash(currentPassword ?? string.Empty, user.PasswordHash ?? string.Empty))
+            {
+                throw new InvalidOperationException("현재 비밀번호가 올바르지 않습니다.");
+            }
 
             var isDuplicate = await _db.Users.Query()
                 .AnyAsync(u => u.Email == newEmail && u.UserId != userId);
@@ -510,7 +538,7 @@ public class UserService : IUserService
                 PasswordHash = _hashProvider.ComputeHash(password),
                 Name = model.Name,
                 Email = string.IsNullOrWhiteSpace(model.Email) ? null : model.Email,
-                Mobile = string.IsNullOrWhiteSpace(model.Mobile) ? null : model.Mobile,
+                Mobile = PhoneNumber.Normalize(model.Mobile),   // 엑셀 일괄 등록의 하이픈 없는 번호도 형식 통일
                 BirthDate = model.BirthDate,
                 GradeId = grade?.GradeId ?? 1,
                 EmailVerified = false,
@@ -559,6 +587,26 @@ public class UserService : IUserService
     #endregion
 
     #region 헬퍼
+
+    /// <summary>
+    /// 해당 사용자의 폐기되지 않은 로그인 세션을 모두 폐기 (저장은 호출한 쪽에서 함께 처리)
+    /// </summary>
+    /// <param name="userId"></param>
+    /// <param name="reason">폐기 사유 (UserSession.RevokeReason)</param>
+    /// <param name="exceptSessionId">유지할 세션 (현재 사용 중인 세션)</param>
+    private async Task RevokeSessionsAsync(int userId, string reason, Guid? exceptSessionId = null)
+    {
+        var sessions = await _db.UserSessions.Query()
+            .Where(s => s.UserId == userId && s.RevokedAt == null && s.SessionId != exceptSessionId)
+            .ToListAsync();
+
+        foreach (var session in sessions)
+        {
+            session.RevokedAt = DateTime.UtcNow;
+            session.RevokeReason = reason;
+            _db.UserSessions.Update(session);
+        }
+    }
 
     private static UserDto ToUserDto(User u) => new()
     {

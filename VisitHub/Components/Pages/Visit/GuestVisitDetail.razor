@@ -1,0 +1,70 @@
+@page "/visit/guest/visits/{VisitReserveId:int}"
+@layout PublicLayout
+
+@* 비회원용 방문 신청 상세 (회원용 사이드바 없이 비회원 화면 레이아웃 사용)
+   비회원 신청 조회에서 이메일 인증을 마친 본인 신청만 볼 수 있다. *@
+
+<PageTitle>방문 신청 상세 - VisitHub</PageTitle>
+
+<ToastNotification @ref="_toast"/>
+
+@* 신청 취소 확인 다이얼로그 *@
+<ConfirmDialog IsVisible="@ShowCancelDialog"
+               Title="신청 취소"
+               Message="이 방문 신청을 취소하시겠습니까?"
+               SubMessage="취소된 신청은 복구할 수 없습니다."
+               IsDestructive="true"
+               ConfirmText="취소하기"
+               CancelText="돌아가기"
+               OnConfirm="ConfirmCancelAsync"
+               OnCancel="() => ShowCancelDialog = false"/>
+
+<div class="min-h-screen bg-slate-50 py-8 px-4">
+    <div class="max-w-3xl mx-auto">
+
+        <a href="/visit/guest/lookup" class="inline-flex items-center gap-2 text-slate-500 hover:text-slate-700 text-sm mb-4 transition-colors">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+            </svg>
+            신청 조회로
+        </a>
+
+        @if (!string.IsNullOrEmpty(ErrorMessage))
+        {
+            @* 존재하지 않거나 인증되지 않은 경우 *@
+            <div class="card p-10 text-center">
+                <p class="text-slate-500 mb-4">@ErrorMessage</p>
+                <a href="/visit/guest/lookup" class="btn btn-primary text-sm px-4 py-1.5">비회원 신청 조회</a>
+            </div>
+        }
+        else if (Visit == null)
+        {
+            <div class="flex items-center justify-center h-64">
+                <p class="text-slate-400">데이터를 불러오는 중...</p>
+            </div>
+        }
+        else
+        {
+            @* 헤더 *@
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <div class="flex items-center gap-3 mb-1">
+                        <h1 class="text-2xl font-bold text-slate-900">방문 신청 상세</h1>
+                        <VisitStatusBadge StatusCode="@Visit.StatusCode"/>
+                    </div>
+                    <p class="text-sm text-slate-500">신청번호 #@Visit.VisitReserveId · 등록일 @Visit.InsertDate.ToString("yyyy/MM/dd")</p>
+                </div>
+                @* 결재 진행 중 신청만 취소 가능 *@
+                @if (CanCancel)
+                {
+                    <button @onclick="() => ShowCancelDialog = true"
+                            class="btn btn-secondary text-sm text-red-600 hover:bg-red-50">
+                        신청 취소
+                    </button>
+                }
+            </div>
+
+            <VisitDetailView Visit="Visit"/>
+        }
+    </div>
+</div>

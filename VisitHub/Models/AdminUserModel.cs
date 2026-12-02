@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using VisitHub.Infrastructure.Helpers;
 
 namespace VisitHub.Models;
 
@@ -14,6 +15,8 @@ public class AdminCreateUserModel
     public string Name { get; set; } = "";
 
     public string? Email { get; set; }
+
+    [RegularExpression(PhoneNumber.Pattern, ErrorMessage = PhoneNumber.InvalidMessage)]
 
     public string? Mobile { get; set; }
 

@@ -1,0 +1,30 @@
+@* 무활동 자동 로그아웃 감시 컴포넌트.
+   MainLayout의 로그인 영역(AuthorizeView Authorized)에 배치한다.
+   시간 측정은 idle-logout.js가 하고, 이 컴포넌트는 로그아웃 직전 안내 창만 표시한다. *@
+
+@if (RemainingSeconds is int seconds)
+{
+    @* 모달 오버레이 (배경 클릭으로 닫히지 않음: 버튼으로만 선택) *@
+    <div class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md p-6">
+            <div class="flex items-start gap-4 mb-6">
+                <div class="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+                    <svg class="w-5 h-5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-base font-semibold text-slate-900">곧 자동 로그아웃됩니다</h3>
+                    <p class="text-sm text-slate-500 mt-1">
+                        @(TimeoutMinutes)분 동안 사용하지 않아 <strong class="text-slate-800">@FormatRemaining(seconds)</strong> 후 로그아웃됩니다.
+                    </p>
+                    <p class="text-xs text-slate-400 mt-2 p-2 bg-slate-50 rounded">계속 사용하시려면 아래 버튼을 눌러주세요.</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" @onclick="LogoutNowAsync" class="btn btn-secondary">로그아웃</button>
+                <button type="button" @onclick="KeepAliveAsync" class="btn btn-primary">계속 사용</button>
+            </div>
+        </div>
+    </div>
+}

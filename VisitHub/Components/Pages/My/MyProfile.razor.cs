@@ -5,6 +5,7 @@ using System.Security.Claims;
 using VisitHub.Auth;
 using VisitHub.Components.Shared;
 using VisitHub.Domains.Users;
+using VisitHub.Infrastructure.Helpers;
 using VisitHub.Models;
 
 namespace VisitHub.Components.Pages.My;
@@ -28,6 +29,16 @@ public partial class MyProfile
     private Guid? CurrentSessionId { get; set; }
     private ToastNotification _toast = default!;
 
+    /// <summary>미인증 계정의 이메일 등록/인증 전 확인용 현재 비밀번호</summary>
+    private string EmailPassword { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 이메일이 등록되고 인증된 계정 여부.
+    /// 인증된 계정은 이메일 본인 확인 후 수정, 미인증 계정은 본인 확인 없이 수정(이메일 변경만 비밀번호 필요).
+    /// </summary>
+    private bool IsEmailVerifiedAccount =>
+        CurrentUser is { EmailVerified: true } && !string.IsNullOrEmpty(CurrentUser.Email);
+
     protected override async Task OnInitializedAsync()
     {
         var authState = await AuthProvider.GetAuthenticationStateAsync();
@@ -43,9 +54,32 @@ public partial class MyProfile
             if (CurrentUser != null)
             {
                 ProfileModel.Name = CurrentUser.Name;
-                ProfileModel.Mobile = CurrentUser.Mobile;
+                // 하이픈 없이 저장된 기존 번호도 형식을 맞춰서 채움 (연락처를 건드리지 않고 저장해도 형식 검증 통과)
+                ProfileModel.Mobile = PhoneNumber.ForDisplay(CurrentUser.Mobile);
+
+                // 이메일이 없거나 미인증인 계정은 이메일 본인 확인 단계를 건너뜀
+                IsVerified = !IsEmailVerifiedAccount;
             }
         }
+    }
+
+    /// <summary>
+    /// 취소 버튼: 인증된 계정은 본인 확인 단계로 돌아가고,
+    /// 미인증 계정(본인 확인 단계 없음)은 입력값만 원래대로 되돌린다.
+    /// </summary>
+    private void CancelEdit()
+    {
+        if (CurrentUser == null) return;
+
+        if (IsEmailVerifiedAccount)
+        {
+            IsVerified = false;
+            return;
+        }
+
+        ProfileModel.Name = CurrentUser.Name;
+        ProfileModel.Mobile = PhoneNumber.ForDisplay(CurrentUser.Mobile);
+        EmailPassword = string.Empty;
     }
 
     /// <summary>본인 확인: 현재 등록된 이메일로만 인증코드 발송 허용</summary>
@@ -55,11 +89,33 @@ public partial class MyProfile
         return Task.FromResult(isCurrentEmail ? null : "현재 등록된 이메일로만 본인 확인을 할 수 있습니다.");
     }
 
-    /// <summary>이메일 변경: 현재 이메일이나 이미 가입된 이메일로는 인증코드 발송 차단</summary>
+    /// <summary>
+    /// 이메일 등록/변경 인증코드 발송 전 검증
+    /// - 미인증 계정: 현재 비밀번호 확인 필수, 현재 이메일로 인증(인증 상태 변경)도 허용
+    /// - 인증된 계정: 현재 이메일과 다른 이메일만 허용
+    /// - 공통: 다른 계정이 사용 중인 이메일 차단
+    /// </summary>
     private async Task<string?> ValidateNewEmail(string email)
     {
-        if (string.Equals(email, CurrentUser?.Email, StringComparison.OrdinalIgnoreCase))
+        if (CurrentUser == null) return "사용자 정보를 찾을 수 없습니다.";
+
+        var isCurrentEmail = string.Equals(email, CurrentUser.Email, StringComparison.OrdinalIgnoreCase);
+
+        if (!IsEmailVerifiedAccount)
+        {
+            if (string.IsNullOrEmpty(EmailPassword))
+                return "현재 비밀번호를 입력해주세요.";
+
+            if (!await UserService.VerifyPasswordAsync(CurrentUser.UserId, EmailPassword))
+                return "현재 비밀번호가 올바르지 않습니다.";
+
+            // 미인증 계정은 현재 이메일 인증 허용 (본인 계정 이메일이므로 중복 확인 불필요)
+            if (isCurrentEmail) return null;
+        }
+        else if (isCurrentEmail)
+        {
             return "현재 이메일과 다른 이메일을 입력해주세요.";
+        }
 
         var isDuplicate = await UserService.IsEmailDuplicateAsync(email);
         return isDuplicate ? "이미 가입된 이메일입니다." : null;
@@ -77,15 +133,26 @@ public partial class MyProfile
 
         try
         {
-            var success = await UserService.ChangeEmailAsync(CurrentUser.UserId, newEmail);
+            // 미인증 계정은 서버에서도 현재 비밀번호를 다시 확인
+            var password = IsEmailVerifiedAccount ? null : EmailPassword;
+            var wasRegistered = !string.IsNullOrEmpty(CurrentUser.Email);
+
+            var success = await UserService.ChangeEmailAsync(CurrentUser.UserId, newEmail, password);
             if (!success)
             {
                 await _toast.ShowAsync("사용자 정보를 찾을 수 없습니다.", ToastType.Error);
                 return;
             }
 
+            var isSameEmail = string.Equals(newEmail, CurrentUser.Email, StringComparison.OrdinalIgnoreCase);
             CurrentUser.Email = newEmail;
-            await _toast.ShowAsync("이메일이 변경되었습니다.", ToastType.Success);
+            CurrentUser.EmailVerified = true;
+            EmailPassword = string.Empty;
+
+            var message = !wasRegistered ? "이메일이 등록되었습니다."
+                : isSameEmail ? "이메일 인증이 완료되었습니다."
+                : "이메일이 변경되었습니다.";
+            await _toast.ShowAsync(message, ToastType.Success);
         }
         catch (InvalidOperationException ex)
         {
@@ -160,6 +227,7 @@ public partial class MyProfile
     {
         [Required(ErrorMessage = "이름을 입력해주세요.")]
         public string Name { get; set; } = string.Empty;
+        [RegularExpression(PhoneNumber.Pattern, ErrorMessage = PhoneNumber.InvalidMessage)]
         public string? Mobile { get; set; }
     }
 

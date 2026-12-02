@@ -90,10 +90,12 @@
                         <div class="form-group">
                             <label class="form-label">방문 시작일시 <span class="text-red-500">*</span></label>
                             <InputDate Type="InputDateType.DateTimeLocal" @bind-Value="Model.StartVisitDate" class="form-input"/>
+                            <ValidationMessage For="@(() => Model.StartVisitDate)" class="validation-message"/>
                         </div>
                         <div class="form-group">
                             <label class="form-label">방문 종료일시 <span class="text-red-500">*</span></label>
                             <InputDate Type="InputDateType.DateTimeLocal" @bind-Value="Model.EndVisitDate" class="form-input"/>
+                            <ValidationMessage For="@(() => Model.EndVisitDate)" class="validation-message"/>
                         </div>
                     </div>
                 </div>

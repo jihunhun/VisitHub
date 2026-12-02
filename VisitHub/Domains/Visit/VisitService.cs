@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using VisitHub.Domains.Email;
+using VisitHub.Infrastructure.Helpers;
 using VisitHub.Infrastructure.Data.Entities;
 using VisitHub.Infrastructure.Data.UnitOfWork;
 using VisitHub.Models;
@@ -109,7 +110,7 @@ public class VisitService : IVisitService
             ApproverName = a.ApproverUser?.Name ?? "-",
             DecisionCode = a.DecisionCode,
             Comment = a.Comment,
-            DecidedAt = a.DecidedAt
+            DecidedAt = KoreanTime.FromUtc(a.DecidedAt)   // UTC 저장 → 한국 시간 표시
         }).ToList();
 
         return vrDto;
@@ -157,6 +158,9 @@ public class VisitService : IVisitService
 
             // DRAFT 저장 요청이면 그대로 DRAFT, 나머지(PENDING 요청)는 결재라인 유무에 따라 결정
             var finalStatus = statusCode == "DRAFT" ? "DRAFT" : (approvalLines.Any() ? "PENDING" : "APPROVED");
+
+            // 입력값 검증·정리 (제출 시 방문 일시 검증, 연락처 형식 통일)
+            PrepareVisitInput(model, statusCode);
 
             // 1. Visitor 생성
             var visitorEntities = new List<Visitor>();
@@ -301,6 +305,9 @@ public class VisitService : IVisitService
 
             // DRAFT 저장 요청이면 그대로 DRAFT, 나머지(PENDING 요청)는 결재라인 유무에 따라 결정
             var finalStatus = statusCode == "DRAFT" ? "DRAFT" : (approvalLines.Any() ? "PENDING" : "APPROVED");
+
+            // 입력값 검증·정리 (제출 시 방문 일시 검증, 연락처 형식 통일)
+            PrepareVisitInput(model, statusCode);
 
             // 2. VisitReserve 업데이트
             vr.Purpose = model.Purpose;
@@ -649,7 +656,27 @@ public class VisitService : IVisitService
             throw new InvalidOperationException("반려 처리 중 알 수 없는 오류가 발생했습니다.", ex);
         }
     }
-    
+
+    /// <summary>
+    /// 신청 저장 전 입력값 검증·정리
+    /// - 제출(DRAFT 외): 방문 일시 검증, 연락처를 000-0000-0000 형식으로 통일 (잘못된 번호는 예외)
+    /// - 임시저장(DRAFT): 검증하지 않고, 형식을 맞출 수 있는 연락처만 정리
+    /// </summary>
+    private static void PrepareVisitInput(VisitApplyModel model, string statusCode)
+    {
+        var isDraft = statusCode == "DRAFT";
+
+        if (!isDraft && VisitApplyModel.ValidateVisitPeriod(model.StartVisitDate, model.EndVisitDate) is { } error)
+            throw new InvalidOperationException(error.Message);
+
+        foreach (var visitor in model.Visitors)
+        {
+            visitor.Mobile = isDraft
+                ? PhoneNumber.ForDisplay(visitor.Mobile)
+                : PhoneNumber.Normalize(visitor.Mobile) ?? string.Empty;
+        }
+    }
+
     #region 알림 메일 큐 적재
     // 알림은 EmailOutbox에 QUEUED로만 추가하고, 호출한 메서드가 상태 변경과 함께 한 번에 저장한다.
     // 실제 발송은 EmailOutboxWorker(백그라운드)가 처리한다.
@@ -744,14 +771,14 @@ public class VisitService : IVisitService
         StatusCode =  v.StatusCode,
         CurrentApprovalStep = v.CurrentApprovalStep,
         RequiredApprovalCount =  v.RequiredApprovalCount,
-        ApprovedAt = v.ApprovedAt,
-        RejectedAt  =  v.RejectedAt,
+        ApprovedAt = KoreanTime.FromUtc(v.ApprovedAt),   // UTC 저장 → 한국 시간 표시
+        RejectedAt  =  KoreanTime.FromUtc(v.RejectedAt),
         RejectReason =  v.RejectReason,
-        CompletedAt =   v.CompletedAt,
+        CompletedAt =   KoreanTime.FromUtc(v.CompletedAt),
         GuestName =  v.GuestName,
         GuestEmail = v.GuestEmail,
         GuestMobile =  v.GuestMobile,
-        InsertDate =  v.InsertDate,
+        InsertDate =  KoreanTime.FromUtc(v.InsertDate),
     };
 
     private static VisitorDto ToVisitorDto(Visitor v) => new()

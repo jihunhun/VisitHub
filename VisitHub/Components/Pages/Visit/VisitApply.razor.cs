@@ -5,6 +5,7 @@ using VisitHub.Auth;
 using VisitHub.Components.Shared;
 using VisitHub.Domains.Users;
 using VisitHub.Domains.Visit;
+using VisitHub.Infrastructure.Helpers;
 using VisitHub.Models;
 
 namespace VisitHub.Components.Pages.Visit;
@@ -45,7 +46,8 @@ public partial class VisitApply
             {
                 Model.Visitors[0].Name = user.Name;
                 Model.Visitors[0].Email = user.Email;
-                Model.Visitors[0].Mobile = user.Mobile ?? string.Empty;
+                // 하이픈 없이 저장된 기존 번호도 형식을 맞춰서 채움 (수정 불가 칸이라 형식 검증에 걸리지 않도록)
+                Model.Visitors[0].Mobile = PhoneNumber.ForDisplay(user.Mobile);
             }
         }
         
@@ -70,8 +72,8 @@ public partial class VisitApply
                     .Select(v => new VisitorInputModel
                     {
                         Name = v.Name,
-                        Email = v.Email,
-                        Mobile = v.Mobile,
+                        Email = v.Email ?? string.Empty,
+                        Mobile = PhoneNumber.ForDisplay(v.Mobile),
                         VisitorTypeId = v.VisitorTypeId
                     });
 
@@ -102,13 +104,23 @@ public partial class VisitApply
         IsLoading = true;
         var userId = await GetCurrentUserIdAsync();
 
-        if (Model.ReserveId.HasValue)
-            await VisitService.UpdateVisitAsync(Model.ReserveId.Value, Model, "DRAFT");
-        else
-            Model.ReserveId = await VisitService.CreateVisitAsync(Model, userId, "DRAFT");
+        try
+        {
+            if (Model.ReserveId.HasValue)
+                await VisitService.UpdateVisitAsync(Model.ReserveId.Value, Model, "DRAFT");
+            else
+                Model.ReserveId = await VisitService.CreateVisitAsync(Model, userId, "DRAFT");
 
-        IsLoading = false;
-        await _toast.ShowAsync("임시저장 되었습니다.", ToastType.Info);
+            await _toast.ShowAsync("임시저장 되었습니다.", ToastType.Info);
+        }
+        catch (InvalidOperationException ex)
+        {
+            await _toast.ShowAsync(ex.Message, ToastType.Error);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
     }
 
     /// <summary>신청 완료 폼 제출 처리</summary>
@@ -117,11 +129,21 @@ public partial class VisitApply
         IsLoading = true;
         var userId = await GetCurrentUserIdAsync();
 
-        if (Model.ReserveId.HasValue)
-            // "PENDING" 요청: VisitService가 결재라인 유무에 따라 PENDING/APPROVED 결정
-            await VisitService.UpdateVisitAsync(Model.ReserveId.Value, Model, "PENDING");
-        else
-            await VisitService.CreateVisitAsync(Model, userId, "PENDING");
+        try
+        {
+            if (Model.ReserveId.HasValue)
+                // "PENDING" 요청: VisitService가 결재라인 유무에 따라 PENDING/APPROVED 결정
+                await VisitService.UpdateVisitAsync(Model.ReserveId.Value, Model, "PENDING");
+            else
+                await VisitService.CreateVisitAsync(Model, userId, "PENDING");
+        }
+        catch (InvalidOperationException ex)
+        {
+            // 서버 검증 실패 (방문 일시, 연락처 형식 등)
+            IsLoading = false;
+            await _toast.ShowAsync(ex.Message, ToastType.Error);
+            return;
+        }
 
         Navigation.NavigateTo("/my/visits");
     }

@@ -75,6 +75,9 @@ public static class AuthEndpoints
                 return Results.BadRequest();
             }
 
+            // 무활동 자동 로그아웃 여부 (idle-logout.js에서 reason=idle 전송)
+            var isIdle = httpcontext.Request.Form["reason"] == "idle";
+
             // 쿠키에서 SessionId 추출
             var sessionIdStr = httpcontext.User.FindFirst(AuthClaims.SessionId)?.Value;
 
@@ -85,13 +88,15 @@ public static class AuthEndpoints
                 if (session is not null)
                 {
                     session.RevokedAt    = DateTime.UtcNow;
-                    session.RevokeReason = "USER_LOGOUT";
+                    session.RevokeReason = isIdle ? "IDLE_TIMEOUT" : "USER_LOGOUT";
                     await db.SaveChangesAsync();
                 }
             }
 
             await httpcontext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            return Results.Redirect("/");
+
+            // 자동 로그아웃은 로그인 페이지에서 사유 안내
+            return Results.Redirect(isIdle ? "/login?error=idle" : "/");
         });
     }
 
