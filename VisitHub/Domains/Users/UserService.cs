@@ -322,7 +322,8 @@ public class UserService : IUserService
     }
     
     /// <summary>
-    /// 유저 비밀번호 초기화
+    /// 유저 비밀번호 초기화 (관리자)
+    /// 계정 탈취 등으로 초기화하는 경우를 고려해 해당 계정의 모든 로그인 세션을 폐기한다.
     /// </summary>
     /// <param name="userId"></param>
     /// <returns></returns>
@@ -333,11 +334,15 @@ public class UserService : IUserService
         {
             var user = await _db.Users.FindAsync(userId);
             if (user is null) return false;
-            
+
             user.PasswordHash = _hashProvider.ComputeHash("1234");
             user.PasswordChangeDate = DateTime.UtcNow;
-            
+
             _db.Users.Update(user);
+
+            // 모든 기기의 로그인 세션 폐기 (접속 중인 화면은 세션 재검증으로 10초 안에 로그아웃)
+            await RevokeSessionsAsync(userId, "ADMIN_PASSWORD_RESET");
+
             await _db.SaveChangesAsync();
             return true;
         }

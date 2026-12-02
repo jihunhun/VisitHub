@@ -19,8 +19,11 @@ public class CookieAuthStateProvider : RevalidatingServerAuthenticationStateProv
         _scopeFactory = scopeFactory;
     }
 
-    /// <summary>재검증 주기</summary>
-    protected override TimeSpan RevalidationInterval => TimeSpan.FromMinutes(1);
+    /// <summary>
+    /// 재검증 주기 (세션 폐기/비밀번호 초기화/계정 비활성화가 열린 화면에 반영되기까지 최대 대기 시간)
+    /// 회로마다 주기적으로 가벼운 DB 조회 2개(세션, 사용자)가 실행된다.
+    /// </summary>
+    protected override TimeSpan RevalidationInterval => TimeSpan.FromSeconds(10);
 
     /// <summary>
     /// 세션이 무효하거나 등급이 바뀐 경우 false 반환 → 회로의 인증 상태가 비로그인으로 전환된다.
