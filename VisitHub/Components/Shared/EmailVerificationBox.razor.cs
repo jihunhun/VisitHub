@@ -64,12 +64,14 @@ public partial class EmailVerificationBox
         
         try
         {
-            await EmailService.SendCodeAsync(Email, PurposeCode);
+            var result = await EmailService.SendCodeAsync(Email, PurposeCode);
+            if (!result.IsSuccess)
+            {
+                ErrorMessage = result.Message;
+                return;
+            }
+
             CodeSent = true;
-        }
-        catch (InvalidOperationException ex)
-        {
-            ErrorMessage = ex.Message;
         }
         catch (Exception)
         {
@@ -101,10 +103,6 @@ public partial class EmailVerificationBox
 
             // 인증 완료 콜백으로 이메일 전달
             await OnVerified.InvokeAsync(Email);
-        }
-        catch (InvalidOperationException ex)
-        {
-            ErrorMessage = ex.Message;
         }
         catch (Exception)
         {

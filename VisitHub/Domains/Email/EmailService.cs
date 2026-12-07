@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using Resend;
 using VisitHub.Infrastructure.Data.Entities;
 using VisitHub.Infrastructure.Data.UnitOfWork;
+using VisitHub.Infrastructure.Helpers;
+using VisitHub.Models;
 
 namespace VisitHub.Domains.Email;
 
@@ -20,19 +22,27 @@ public class EmailService : IEmailService
     private readonly IUnitOfWork _db;
     private readonly IHashProvider _hashProvider;
     private readonly IConfiguration _configuration;
+    private readonly ILogger<EmailService> _logger;
 
-    public EmailService(IResend resend,  IUnitOfWork db, IHashProvider hashProvider, IConfiguration configuration)
+    public EmailService(IResend resend, IUnitOfWork db, IHashProvider hashProvider, IConfiguration configuration,
+        ILogger<EmailService> logger)
     {
         _resend = resend;
         _db = db;
         _hashProvider = hashProvider;
         _configuration = configuration;
+        _logger = logger;
     }
 
-    public async Task SendCodeAsync(string email, EmailPurposeCode purpose, int? userId = null, int? visitReserveId = null)
+    /// <summary>
+    /// 인증코드 생성 후 발송 (생성 실패 시 발송하지 않음)
+    /// </summary>
+    public async Task<ApiResponse> SendCodeAsync(string email, EmailPurposeCode purpose, int? userId = null, int? visitReserveId = null)
     {
         var code = await CreateVerificationCodeAsync(email, purpose, userId, visitReserveId);
-        await SendVerificationCodeAsync(email, code);
+        if (!code.IsSuccess) return code;
+
+        return await SendVerificationCodeAsync(email, code.Data!);
     }
 
     /// <summary>
@@ -40,7 +50,7 @@ public class EmailService : IEmailService
     /// </summary>
     /// <param name="toEmail"></param>
     /// <param name="code"></param>
-    public async Task SendVerificationCodeAsync(string toEmail, string code)
+    public async Task<ApiResponse> SendVerificationCodeAsync(string toEmail, string code)
     {
         var message = new EmailMessage();
         message.From = FromAddress;
@@ -66,22 +76,25 @@ public class EmailService : IEmailService
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "인증번호 메일 발송 실패");
             outbox.StatusCode = "FAILED";
             outbox.ErrorMessage = ex.Message;
-            throw;
         }
-        finally
+
+        try
         {
-            try
-            {
-                await _db.EmailOutboxes.AddAsync(outbox);
-                await _db.SaveChangesAsync();
-            }
-            catch
-            {
-                // Outbox 기록 실패는 무시 (로깅만 하거나 그냥 넘김)
-            }
+            await _db.EmailOutboxes.AddAsync(outbox);
+            await _db.SaveChangesAsync();
         }
+        catch (Exception ex)
+        {
+            // Outbox 기록 실패는 발송 결과에 영향을 주지 않는다 (로그만 남김)
+            _logger.LogWarning(ex, "인증번호 메일 발송 기록 저장 실패");
+        }
+
+        return outbox.StatusCode == "SENT"
+            ? ApiResponse.Success()
+            : ApiResponse.Fail(ErrorCodes.EmailSendFailed, "인증번호 전송 중 오류가 발생했습니다.");
     }
 
     /// <summary>
@@ -148,8 +161,7 @@ public class EmailService : IEmailService
     /// <param name="userId"></param>
     /// <param name="purpose"></param>
     /// <param name="visitReserveId"></param>
-    /// <exception cref="InvalidOperationException"></exception>
-    public async Task<string> CreateVerificationCodeAsync(string email, EmailPurposeCode purpose, int? userId,int? visitReserveId)
+    public async Task<ApiResponse<string>> CreateVerificationCodeAsync(string email, EmailPurposeCode purpose, int? userId,int? visitReserveId)
     {
         try
         {
@@ -167,15 +179,11 @@ public class EmailService : IEmailService
             
             await _db.Emails.AddAsync(emailVerify);
             await _db.SaveChangesAsync();
-            return verifyCode;
-        }
-        catch (DbUpdateException ex)
-        {
-            throw new InvalidOperationException("인증코드 처리 중 오류가 발생했습니다.", ex);
+            return ApiResponse<string>.Success(verifyCode);
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException("인증코드 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException<string>(_logger, ex, "인증코드 처리");
         }
     }
 

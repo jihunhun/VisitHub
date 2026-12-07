@@ -8,7 +8,7 @@ public interface IApprovalLineService
     Task<List<ApprovalLineDto>> GetApprovalLinesAsync();
 
     /// <summary>결재라인 수정</summary>
-    Task<bool> SaveApprovalLinesAsync(List<ApprovalLineDto> lines);
+    Task<ApiResponse> SaveApprovalLinesAsync(List<ApprovalLineDto> lines);
 
     /// <summary>결재대기 개수</summary>
     Task<int> GetPendingVisitCountAsync();

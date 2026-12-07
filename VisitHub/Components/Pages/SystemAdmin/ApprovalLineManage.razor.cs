@@ -106,8 +106,8 @@ public partial class ApprovalLineManage
     {
         ShowSaveDialog = false;
 
-        var success = await ApprovalService.SaveApprovalLinesAsync(CurrentLines);
-        if (success)
+        var result = await ApprovalService.SaveApprovalLinesAsync(CurrentLines);
+        if (result.IsSuccess)
         {
             // 저장 후 다시 로드 (StepOrder 재정렬 반영)
             var saved = await ApprovalService.GetApprovalLinesAsync();
@@ -116,7 +116,7 @@ public partial class ApprovalLineManage
         }
         else
         {
-            await _toast.ShowAsync("저장에 실패했습니다.", ToastType.Error);
+            await _toast.ShowAsync(result.Message, ToastType.Error);
         }
     }
 }

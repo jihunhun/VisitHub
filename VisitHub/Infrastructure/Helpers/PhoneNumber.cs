@@ -32,16 +32,6 @@ public static class PhoneNumber
     }
 
     /// <summary>
-    /// 저장 직전 정리. 빈 값은 null, 변환할 수 없는 번호는 InvalidOperationException.
-    /// </summary>
-    public static string? Normalize(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value)) return null;
-
-        return TryFormat(value) ?? throw new InvalidOperationException($"올바르지 않은 연락처입니다. ({value})");
-    }
-
-    /// <summary>
     /// 저장 직전 정리 (결과 반환). 빈 값은 성공(null), 변환할 수 없는 번호는 입력값 오류(1001).
     /// </summary>
     public static ApiResponse<string?> TryNormalize(string? value)

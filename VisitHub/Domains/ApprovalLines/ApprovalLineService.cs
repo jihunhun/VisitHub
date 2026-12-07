@@ -1,17 +1,20 @@
 using Microsoft.EntityFrameworkCore;
 using VisitHub.Infrastructure.Data.Entities;
 using VisitHub.Infrastructure.Data.UnitOfWork;
+using VisitHub.Infrastructure.Helpers;
 using VisitHub.Models;
 
 namespace VisitHub.Domains.ApprovalLines;
 
 public class ApprovalLineService : IApprovalLineService
 {
-    private IUnitOfWork _db;
+    private readonly IUnitOfWork _db;
+    private readonly ILogger<ApprovalLineService> _logger;
 
-    public ApprovalLineService(IUnitOfWork db)
+    public ApprovalLineService(IUnitOfWork db, ILogger<ApprovalLineService> logger)
     {
         _db = db;
+        _logger = logger;
     }
 
     /// <summary>
@@ -31,8 +34,7 @@ public class ApprovalLineService : IApprovalLineService
     /// </summary>
     /// <param name="lines"></param>
     /// <returns></returns>
-    /// <exception cref="InvalidOperationException"></exception>
-    public async Task<bool> SaveApprovalLinesAsync(List<ApprovalLineDto> lines)
+    public async Task<ApiResponse> SaveApprovalLinesAsync(List<ApprovalLineDto> lines)
     {
         try
         {
@@ -54,19 +56,11 @@ public class ApprovalLineService : IApprovalLineService
             }
             // 3. 한 번에 커밋 (삭제 + 삽입이 하나의 트랜잭션으로 처리)
             await _db.SaveChangesAsync();
-            return true;
-        }
-        catch (InvalidOperationException)
-        {
-            throw;
-        }
-        catch (DbUpdateException ex)
-        {
-            throw new InvalidOperationException("결재라인 수정 중 오류가 발생했습니다.", ex);
+            return ApiResponse.Success();
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException("결재라인 수정 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException(_logger, ex, "결재라인 수정");
         }
     }
 
