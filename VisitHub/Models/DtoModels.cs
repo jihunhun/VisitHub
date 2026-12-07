@@ -80,14 +80,6 @@ public class ApprovalLineDto
     public bool IsActive { get; set; } = true;
 }
 
-/// <summary>로그인 결과 DTO</summary>
-public class LoginResult
-{
-    public bool IsSuccess { get; set; }
-    public string? ErrorMessage { get; set; }
-    public UserDto? User { get; set; }
-}
-
 /// <summary>방문자 유형 DTO</summary>
 public class VisitorTypeDto
 {

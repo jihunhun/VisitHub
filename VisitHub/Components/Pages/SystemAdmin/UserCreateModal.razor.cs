@@ -59,13 +59,15 @@ public partial class UserCreateModal
 
         try
         {
-            await UserService.AdminCreateUserAsync(SingleModel);
+            var result = await UserService.AdminCreateUserAsync(SingleModel);
+            if (!result.IsSuccess)
+            {
+                SingleErrorMessage = result.Message;
+                return;
+            }
+
             await OnCreated.InvokeAsync();
             ResetSingleForm();
-        }
-        catch (InvalidOperationException ex)
-        {
-            SingleErrorMessage = ex.Message;
         }
         catch (Exception)
         {

@@ -30,12 +30,14 @@ public partial class ResetPassword
         try
         {
             // 이메일로 유저 검색 후 패스워드 업데이트
-            await userService.UpdateUserPassword(_verifiedEmail, PasswordModel.NewPassword);
+            var result = await userService.UpdateUserPassword(_verifiedEmail, PasswordModel.NewPassword);
+            if (!result.IsSuccess)
+            {
+                ErrorMessage = result.Message;
+                return;
+            }
+
             IsCompleted = true;
-        }
-        catch (InvalidOperationException ex)
-        {
-            ErrorMessage = ex.Message;
         }
         catch (Exception)
         {

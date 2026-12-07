@@ -53,22 +53,18 @@ public partial class Signup
 
         try
         {
-            var success = await UserService.SignupAsync(Model);
+            var result = await UserService.SignupAsync(Model);
 
-            if (success)
+            if (result.IsSuccess)
             {
                 // 회원가입 성공 후 로그인 페이지로 이동
                 Navigation.NavigateTo("/login");
             }
             else
             {
-                ErrorMessage = "회원가입에 실패했습니다. 다시 시도해주세요.";
+                // 서비스가 반환한 실패 사유 (연락처 형식, 저장 오류 등)
+                ErrorMessage = result.Message;
             }
-        }
-        catch (InvalidOperationException ex)
-        {
-            // service에서 throw한 예외
-            ErrorMessage = ex.Message;
         }
         catch (Exception)
         {

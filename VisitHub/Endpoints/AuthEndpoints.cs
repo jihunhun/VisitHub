@@ -26,12 +26,12 @@ public static class AuthEndpoints
         {
             // 1. 아이디/비밀번호 검증 (쿠키 발급 전에 반드시 서버에서 검증)
             var result = await userService.ValidateLoginAsync(loginId, password);
-            if (!result.IsSuccess || result.User is null)
+            if (!result.IsSuccess || result.Data is null)
             {
                 return Results.Redirect(BuildLoginUrl("invalid", returnUrl));
             }
 
-            var user = result.User;
+            var user = result.Data;
             var sessionId = Guid.NewGuid();
             var ipAddress = httpcontext.Connection.RemoteIpAddress?.ToString();
 

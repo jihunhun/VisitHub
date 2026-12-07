@@ -92,7 +92,13 @@ public partial class UserManage
         ShowGradeDialog = false;
         if (GradeTargetUser == null) return;
 
-        await UserService.ChangeGradeAsync(GradeTargetUser.UserId, NewGradeCode);
+        var result = await UserService.ChangeGradeAsync(GradeTargetUser.UserId, NewGradeCode);
+        if (!result.IsSuccess)
+        {
+            await _toast.ShowAsync(result.Message, ToastType.Error);
+            return;
+        }
+
         await LoadUsersAsync();
         await _toast.ShowAsync($"{GradeTargetUser.Name}님의 등급이 변경되었습니다.", ToastType.Success);
     }
@@ -108,7 +114,13 @@ public partial class UserManage
         ShowToggleDialog = false;
         if (ToggleTargetUser == null) return;
 
-        await UserService.ToggleActiveAsync(ToggleTargetUser.UserId);
+        var result = await UserService.ToggleActiveAsync(ToggleTargetUser.UserId);
+        if (!result.IsSuccess)
+        {
+            await _toast.ShowAsync(result.Message, ToastType.Error);
+            return;
+        }
+
         await LoadUsersAsync();
         await _toast.ShowAsync($"처리되었습니다.", ToastType.Success);
     }
@@ -124,7 +136,13 @@ public partial class UserManage
         ShowResetPwDialog = false;
         if (ResetPwTargetUser == null) return;
 
-        await UserService.ResetPasswordAsync(ResetPwTargetUser.UserId);
+        var result = await UserService.ResetPasswordAsync(ResetPwTargetUser.UserId);
+        if (!result.IsSuccess)
+        {
+            await _toast.ShowAsync(result.Message, ToastType.Error);
+            return;
+        }
+
         await _toast.ShowAsync($"{ResetPwTargetUser.Name}님의 비밀번호가 초기화되었습니다.", ToastType.Success);
     }
 

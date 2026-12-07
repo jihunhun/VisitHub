@@ -10,27 +10,32 @@ namespace VisitHub.Domains.Users;
 public class UserService : IUserService
 {
     #region 의존성 주입
-    
+
     private readonly IUnitOfWork _db;
     private readonly IHashProvider _hashProvider;
+    private readonly ILogger<UserService> _logger;
 
-    public UserService(IUnitOfWork db,  IHashProvider hashProvider)
+    /// <summary>사용자 ID로 찾지 못했을 때 공통 메시지</summary>
+    private const string UserNotFoundMessage = "사용자 정보를 찾을 수 없습니다.";
+
+    public UserService(IUnitOfWork db, IHashProvider hashProvider, ILogger<UserService> logger)
     {
         _db = db;
         _hashProvider = hashProvider;
+        _logger = logger;
     }
-    
+
     #endregion
 
     #region 로그인
-    
+
     /// <summary>
     /// 로그인 정보 검증
     /// </summary>
     /// <param name="loginId"></param>
     /// <param name="password"></param>
-    /// <returns></returns>
-    public async Task<LoginResult> ValidateLoginAsync(string loginId, string password)
+    /// <returns>성공 시 사용자 정보, 실패 시 LoginFailed(2001)</returns>
+    public async Task<ApiResponse<UserDto>> ValidateLoginAsync(string loginId, string password)
     {
         // 유저 정보 조회
         User? user = await _db.Users.Query()
@@ -38,31 +43,14 @@ public class UserService : IUserService
             .Where(u => u.LoginId == loginId && u.IsActive)
             .FirstOrDefaultAsync();
 
-        if (user is null)
+        if (user is null || !_hashProvider.VerifyHash(password, user.PasswordHash ?? string.Empty))
         {
-            return new LoginResult
-            {
-                IsSuccess = false,
-                ErrorMessage = "아이디 또는 비밀번호가 올바르지 않습니다."
-            };
+            return ApiResponse<UserDto>.Fail(ErrorCodes.LoginFailed, "아이디 또는 비밀번호가 올바르지 않습니다.");
         }
 
-        if (!_hashProvider.VerifyHash(password,  user.PasswordHash ?? string.Empty))
-        {
-            return new LoginResult
-            {
-                IsSuccess = false,
-                ErrorMessage = "아이디 또는 비밀번호가 올바르지 않습니다."
-            };
-        }
-
-        return new LoginResult
-        {
-            IsSuccess = true,
-            User = ToUserDto(user)
-        };
+        return ApiResponse<UserDto>.Success(ToUserDto(user));
     }
-    
+
     /// <summary>
     /// 로그인 ID 중복 여부
     /// </summary>
@@ -72,7 +60,7 @@ public class UserService : IUserService
     {
         var exists = await _db.Users.Query()
             .AnyAsync(u => u.LoginId == loginId);
-        
+
         return exists;
     }
 
@@ -85,19 +73,23 @@ public class UserService : IUserService
     {
         var exists = await _db.Users.Query()
             .AnyAsync(u => u.Email == email);
-        
+
         return exists;
     }
-    
+
     /// <summary>
     /// 회원 가입 (일반 유저)
     /// </summary>
     /// <param name="model"></param>
     /// <returns></returns>
-    public async Task<bool> SignupAsync(SignupModel model)
+    public async Task<ApiResponse> SignupAsync(SignupModel model)
     {
         try
         {
+            // 000-0000-0000 형식 통일 (잘못된 번호는 입력값 오류)
+            var mobile = PhoneNumber.TryNormalize(model.Mobile);
+            if (!mobile.IsSuccess) return mobile;
+
             // USER 코드의 gradeID 조회
             var grade = await _db.Grades.Query()
                 .FirstOrDefaultAsync(g => g.GradeCode == "USER");
@@ -108,7 +100,7 @@ public class UserService : IUserService
                 PasswordHash = _hashProvider.ComputeHash(model.Password),
                 Name = model.Name,
                 Email = model.Email,
-                Mobile = PhoneNumber.Normalize(model.Mobile),   // 000-0000-0000 형식 통일 (잘못된 번호는 예외)
+                Mobile = mobile.Data,
                 GradeId = grade?.GradeId ?? 1,
                 EmailVerified = model.EmailVerified,
                 IsActive = true,
@@ -118,20 +110,11 @@ public class UserService : IUserService
 
             await _db.Users.AddAsync(newUser);
             await _db.SaveChangesAsync();
-            return true;
-        }
-        catch (InvalidOperationException)
-        {
-            // 입력값 오류(연락처 형식 등)는 메시지 그대로 전달
-            throw;
-        }
-        catch (DbUpdateException ex)
-        {
-            throw new InvalidOperationException("회원가입 처리 중 오류가 발생했습니다.", ex);
+            return ApiResponse.Success();
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException("회원가입 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException(_logger, ex, "회원가입");
         }
     }
 
@@ -146,7 +129,7 @@ public class UserService : IUserService
             .Where(u => u.Email == email)
             .Select(u => u.LoginId)
             .FirstOrDefaultAsync();
-        
+
         return loginId;
     }
 
@@ -157,8 +140,7 @@ public class UserService : IUserService
     /// <param name="email"></param>
     /// <param name="password"></param>
     /// <returns></returns>
-    /// <exception cref="InvalidOperationException"></exception>
-    public async Task UpdateUserPassword(string email, string password)
+    public async Task<ApiResponse> UpdateUserPassword(string email, string password)
     {
         try
         {
@@ -167,12 +149,12 @@ public class UserService : IUserService
 
             if (user is null)
             {
-                throw new InvalidOperationException("해당 이메일로 가입된 계정이 없습니다.");
+                return ApiResponse.Fail(ErrorCodes.NotFound, "해당 이메일로 가입된 계정이 없습니다.");
             }
 
             if (!user.IsActive)
             {
-                throw new InvalidOperationException("비활성화된 계정입니다. 관리자에게 문의하세요.");
+                return ApiResponse.Fail(ErrorCodes.InactiveUser, "비활성화된 계정입니다. 관리자에게 문의하세요.");
             }
 
             user.PasswordHash = _hashProvider.ComputeHash(password);
@@ -184,25 +166,18 @@ public class UserService : IUserService
             await RevokeSessionsAsync(user.UserId, "PASSWORD_RESET");
 
             await _db.SaveChangesAsync();
-        }
-        catch (InvalidOperationException)
-        {
-            throw;
-        }
-        catch (DbUpdateException ex)
-        {
-            throw new InvalidOperationException("비밀번호 변경 중 오류가 발생했습니다.", ex);
+            return ApiResponse.Success();
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException("비밀번호 변경 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException(_logger, ex, "비밀번호 변경");
         }
     }
-    
+
     #endregion
 
     #region 유저 관리
-    
+
     /// <summary>
     /// 유저 조회
     /// </summary>
@@ -212,7 +187,7 @@ public class UserService : IUserService
     public async Task<List<UserDto>> GetAllUsersAsync(string? keyword = null, bool adminOnly = false)
     {
         var users = _db.Users.Query().Include(u => u.Grade).AsNoTracking().AsQueryable();
-        
+
         if (!string.IsNullOrEmpty(keyword))
         {
             users = users.Where(u =>
@@ -223,14 +198,14 @@ public class UserService : IUserService
 
         if (adminOnly)
         {
-            users = users.Where(u => 
-                u.IsActive && 
+            users = users.Where(u =>
+                u.IsActive &&
                 (u.Grade.GradeCode == "ADMIN" || u.Grade.GradeCode == "SYSTEM_ADMIN"));
         }
-        
+
         return (await users.ToListAsync()).Select(ToUserDto).ToList();
     }
-    
+
     /// <summary>
     /// 특정 유저 조회
     /// </summary>
@@ -245,95 +220,76 @@ public class UserService : IUserService
 
         return user is null ? null : ToUserDto(user);
     }
-    
-    
+
+
     /// <summary>
     /// 유저 등급 변경
     /// </summary>
     /// <param name="userId"></param>
     /// <param name="newGradeCode"></param>
     /// <returns></returns>
-    /// <exception cref="InvalidOperationException"></exception>
-    public async Task<bool> ChangeGradeAsync(int userId, string newGradeCode)
+    public async Task<ApiResponse> ChangeGradeAsync(int userId, string newGradeCode)
     {
         try
         {
             User? user = await _db.Users.FindAsync(userId);
-            if (user is null) return false;
+            if (user is null) return ApiResponse.Fail(ErrorCodes.NotFound, UserNotFoundMessage);
 
             var gradeId = await _db.Grades.Query()
                 .Where(g => g.GradeCode == newGradeCode)
                 .Select(g => (int?)g.GradeId)
                 .FirstOrDefaultAsync();
 
-            if (gradeId is null) return false;
+            if (gradeId is null) return ApiResponse.Fail(ErrorCodes.InvalidInput, "존재하지 않는 등급입니다.");
 
             user.GradeId = gradeId.Value;
             _db.Users.Update(user);
             await _db.SaveChangesAsync();
 
-            return true;
-        }
-        catch (InvalidOperationException)
-        {
-            throw;
-        }
-        catch (DbUpdateException ex)
-        {
-            throw new InvalidOperationException("등급 변경 중 오류가 발생했습니다.", ex);
+            return ApiResponse.Success();
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException("등급 변경 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException(_logger, ex, "등급 변경");
         }
     }
-    
+
     /// <summary>
     /// 유저 상태 변경
     /// </summary>
     /// <param name="userId"></param>
     /// <returns></returns>
-    /// <exception cref="InvalidOperationException"></exception>
-    public async Task<bool> ToggleActiveAsync(int userId)
+    public async Task<ApiResponse> ToggleActiveAsync(int userId)
     {
         try
         {
             User? user = await _db.Users.FindAsync(userId);
-            if (user is null) return false;
+            if (user is null) return ApiResponse.Fail(ErrorCodes.NotFound, UserNotFoundMessage);
 
             user.IsActive = !user.IsActive;
             _db.Users.Update(user);
             await _db.SaveChangesAsync();
 
-            return true;
-        }
-        catch (InvalidOperationException)
-        {
-            throw;
-        }
-        catch (DbUpdateException ex)
-        {
-            throw new InvalidOperationException("상태 변경 중 오류가 발생했습니다.", ex);
+            return ApiResponse.Success();
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException("상태 변경 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException(_logger, ex, "상태 변경");
         }
     }
-    
+
     /// <summary>
     /// 유저 비밀번호 초기화 (관리자)
     /// 계정 탈취 등으로 초기화하는 경우를 고려해 해당 계정의 모든 로그인 세션을 폐기한다.
     /// </summary>
     /// <param name="userId"></param>
     /// <returns></returns>
-    /// <exception cref="InvalidOperationException"></exception>
-    public async Task<bool> ResetPasswordAsync(int userId)
+    public async Task<ApiResponse> ResetPasswordAsync(int userId)
     {
         try
         {
             var user = await _db.Users.FindAsync(userId);
-            if (user is null) return false;
+            if (user is null) return ApiResponse.Fail(ErrorCodes.NotFound, UserNotFoundMessage);
 
             user.PasswordHash = _hashProvider.ComputeHash("1234");
             user.PasswordChangeDate = DateTime.UtcNow;
@@ -344,19 +300,11 @@ public class UserService : IUserService
             await RevokeSessionsAsync(userId, "ADMIN_PASSWORD_RESET");
 
             await _db.SaveChangesAsync();
-            return true;
-        }
-        catch (InvalidOperationException)
-        {
-            throw;
-        }
-        catch (DbUpdateException ex)
-        {
-            throw new InvalidOperationException("비밀번호 초기화 중 오류가 발생했습니다.", ex);
+            return ApiResponse.Success();
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException("비밀번호 초기화 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException(_logger, ex, "비밀번호 초기화");
         }
     }
 
@@ -372,33 +320,29 @@ public class UserService : IUserService
     /// <param name="name"></param>
     /// <param name="mobile"></param>
     /// <returns></returns>
-    public async Task<bool> UpdateProfileAsync(int userId, string name, string? mobile)
+    public async Task<ApiResponse> UpdateProfileAsync(int userId, string name, string? mobile)
     {
         try
         {
+            // 000-0000-0000 형식 통일 (잘못된 번호는 입력값 오류)
+            var normalized = PhoneNumber.TryNormalize(mobile);
+            if (!normalized.IsSuccess) return normalized;
+
             User? user = await _db.Users.FindAsync(userId);
-            if (user is null) return false;
+            if (user is null) return ApiResponse.Fail(ErrorCodes.NotFound, UserNotFoundMessage);
 
             user.Name = name;
-            user.Mobile = PhoneNumber.Normalize(mobile);   // 000-0000-0000 형식 통일 (잘못된 번호는 예외)
+            user.Mobile = normalized.Data;
             user.UpdateDate = DateTime.Now;
 
             _db.Users.Update(user);
             await _db.SaveChangesAsync();
 
-            return true;
-        }
-        catch (InvalidOperationException)
-        {
-            throw;
-        }
-        catch (DbUpdateException ex)
-        {
-            throw new InvalidOperationException("정보 수정 중 오류가 발생했습니다.", ex);
+            return ApiResponse.Success();
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException("정보 수정 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException(_logger, ex, "정보 수정");
         }
     }
 
@@ -412,16 +356,16 @@ public class UserService : IUserService
     /// <param name="newPassword"></param>
     /// <param name="currentSessionId"></param>
     /// <returns></returns>
-    public async Task<bool> ChangePasswordAsync(int userId, string currentPassword, string newPassword, Guid? currentSessionId)
+    public async Task<ApiResponse> ChangePasswordAsync(int userId, string currentPassword, string newPassword, Guid? currentSessionId)
     {
         try
         {
             User? user = await _db.Users.FindAsync(userId);
-            if (user is null) return false;
+            if (user is null) return ApiResponse.Fail(ErrorCodes.NotFound, UserNotFoundMessage);
 
             if (!_hashProvider.VerifyHash(currentPassword, user.PasswordHash ?? string.Empty))
             {
-                throw new InvalidOperationException("현재 비밀번호가 올바르지 않습니다.");
+                return ApiResponse.Fail(ErrorCodes.PasswordMismatch, "현재 비밀번호가 올바르지 않습니다.");
             }
 
             user.PasswordHash = _hashProvider.ComputeHash(newPassword);
@@ -434,19 +378,11 @@ public class UserService : IUserService
 
             await _db.SaveChangesAsync();
 
-            return true;
-        }
-        catch (InvalidOperationException)
-        {
-            throw;
-        }
-        catch (DbUpdateException ex)
-        {
-            throw new InvalidOperationException("비밀번호 변경 중 오류가 발생했습니다.", ex);
+            return ApiResponse.Success();
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException("비밀번호 변경 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException(_logger, ex, "비밀번호 변경");
         }
     }
 
@@ -476,17 +412,17 @@ public class UserService : IUserService
     /// <param name="newEmail"></param>
     /// <param name="currentPassword"></param>
     /// <returns></returns>
-    public async Task<bool> ChangeEmailAsync(int userId, string newEmail, string? currentPassword = null)
+    public async Task<ApiResponse> ChangeEmailAsync(int userId, string newEmail, string? currentPassword = null)
     {
         try
         {
             User? user = await _db.Users.FindAsync(userId);
-            if (user is null) return false;
+            if (user is null) return ApiResponse.Fail(ErrorCodes.NotFound, UserNotFoundMessage);
 
             var isVerifiedAccount = user.EmailVerified && !string.IsNullOrEmpty(user.Email);
             if (!isVerifiedAccount && !_hashProvider.VerifyHash(currentPassword ?? string.Empty, user.PasswordHash ?? string.Empty))
             {
-                throw new InvalidOperationException("현재 비밀번호가 올바르지 않습니다.");
+                return ApiResponse.Fail(ErrorCodes.PasswordMismatch, "현재 비밀번호가 올바르지 않습니다.");
             }
 
             var isDuplicate = await _db.Users.Query()
@@ -494,7 +430,7 @@ public class UserService : IUserService
 
             if (isDuplicate)
             {
-                throw new InvalidOperationException("이미 사용 중인 이메일입니다.");
+                return ApiResponse.Fail(ErrorCodes.DuplicateEmail, "이미 사용 중인 이메일입니다.");
             }
 
             user.Email = newEmail;
@@ -504,19 +440,11 @@ public class UserService : IUserService
             _db.Users.Update(user);
             await _db.SaveChangesAsync();
 
-            return true;
-        }
-        catch (InvalidOperationException)
-        {
-            throw;
-        }
-        catch (DbUpdateException ex)
-        {
-            throw new InvalidOperationException("이메일 변경 중 오류가 발생했습니다.", ex);
+            return ApiResponse.Success();
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException("이메일 변경 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException(_logger, ex, "이메일 변경");
         }
     }
 
@@ -527,10 +455,14 @@ public class UserService : IUserService
     /// <summary>
     /// 어드민 단일 유저 생성 (이메일 인증 불필요)
     /// </summary>
-    public async Task<bool> AdminCreateUserAsync(AdminCreateUserModel model)
+    public async Task<ApiResponse> AdminCreateUserAsync(AdminCreateUserModel model)
     {
         try
         {
+            // 엑셀 일괄 등록의 하이픈 없는 번호도 형식 통일 (잘못된 번호는 입력값 오류)
+            var mobile = PhoneNumber.TryNormalize(model.Mobile);
+            if (!mobile.IsSuccess) return mobile;
+
             var grade = await _db.Grades.Query()
                 .FirstOrDefaultAsync(g => g.GradeCode == model.GradeCode)
                 ?? await _db.Grades.Query().FirstOrDefaultAsync(g => g.GradeCode == "USER");
@@ -543,7 +475,7 @@ public class UserService : IUserService
                 PasswordHash = _hashProvider.ComputeHash(password),
                 Name = model.Name,
                 Email = string.IsNullOrWhiteSpace(model.Email) ? null : model.Email,
-                Mobile = PhoneNumber.Normalize(model.Mobile),   // 엑셀 일괄 등록의 하이픈 없는 번호도 형식 통일
+                Mobile = mobile.Data,
                 BirthDate = model.BirthDate,
                 GradeId = grade?.GradeId ?? 1,
                 EmailVerified = false,
@@ -554,15 +486,11 @@ public class UserService : IUserService
 
             await _db.Users.AddAsync(newUser);
             await _db.SaveChangesAsync();
-            return true;
+            return ApiResponse.Success();
         }
-        catch (DbUpdateException ex)
+        catch (Exception ex)
         {
-            throw new InvalidOperationException("유저 생성 중 오류가 발생했습니다.", ex);
-        }
-        catch (Exception ex) when (ex is not InvalidOperationException)
-        {
-            throw new InvalidOperationException("유저 생성 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException(_logger, ex, "유저 생성");
         }
     }
 
@@ -575,15 +503,10 @@ public class UserService : IUserService
 
         foreach (var model in models)
         {
-            try
-            {
-                await AdminCreateUserAsync(model);
+            if ((await AdminCreateUserAsync(model)).IsSuccess)
                 success++;
-            }
-            catch
-            {
+            else
                 fail++;
-            }
         }
 
         return (success, fail);

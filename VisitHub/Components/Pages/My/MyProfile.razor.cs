@@ -137,10 +137,10 @@ public partial class MyProfile
             var password = IsEmailVerifiedAccount ? null : EmailPassword;
             var wasRegistered = !string.IsNullOrEmpty(CurrentUser.Email);
 
-            var success = await UserService.ChangeEmailAsync(CurrentUser.UserId, newEmail, password);
-            if (!success)
+            var result = await UserService.ChangeEmailAsync(CurrentUser.UserId, newEmail, password);
+            if (!result.IsSuccess)
             {
-                await _toast.ShowAsync("사용자 정보를 찾을 수 없습니다.", ToastType.Error);
+                await _toast.ShowAsync(result.Message, ToastType.Error);
                 return;
             }
 
@@ -154,9 +154,9 @@ public partial class MyProfile
                 : "이메일이 변경되었습니다.";
             await _toast.ShowAsync(message, ToastType.Success);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception)
         {
-            await _toast.ShowAsync(ex.Message, ToastType.Error);
+            await _toast.ShowAsync("이메일 변경 중 오류가 발생했습니다.", ToastType.Error);
         }
     }
 
@@ -167,12 +167,12 @@ public partial class MyProfile
 
         try
         {
-            var success = await UserService.UpdateProfileAsync(
+            var result = await UserService.UpdateProfileAsync(
                 CurrentUser.UserId, ProfileModel.Name, ProfileModel.Mobile);
 
-            if (!success)
+            if (!result.IsSuccess)
             {
-                await _toast.ShowAsync("사용자 정보를 찾을 수 없습니다.", ToastType.Error);
+                await _toast.ShowAsync(result.Message, ToastType.Error);
                 return;
             }
 
@@ -181,9 +181,9 @@ public partial class MyProfile
 
             await _toast.ShowAsync("정보가 저장되었습니다.", ToastType.Success);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception)
         {
-            await _toast.ShowAsync(ex.Message, ToastType.Error);
+            await _toast.ShowAsync("정보 수정 중 오류가 발생했습니다.", ToastType.Error);
         }
         finally
         {
@@ -199,12 +199,12 @@ public partial class MyProfile
 
         try
         {
-            var success = await UserService.ChangePasswordAsync(
+            var result = await UserService.ChangePasswordAsync(
                 CurrentUser.UserId, PasswordModel.CurrentPassword, PasswordModel.NewPassword, CurrentSessionId);
 
-            if (!success)
+            if (!result.IsSuccess)
             {
-                await _toast.ShowAsync("사용자 정보를 찾을 수 없습니다.", ToastType.Error);
+                await _toast.ShowAsync(result.Message, ToastType.Error);
                 return;
             }
 
@@ -212,9 +212,9 @@ public partial class MyProfile
             PasswordModel = new();
             await _toast.ShowAsync("비밀번호가 변경되었습니다.", ToastType.Success);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception)
         {
-            await _toast.ShowAsync(ex.Message, ToastType.Error);
+            await _toast.ShowAsync("비밀번호 변경 중 오류가 발생했습니다.", ToastType.Error);
         }
         finally
         {
