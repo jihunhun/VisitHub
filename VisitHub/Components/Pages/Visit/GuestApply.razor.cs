@@ -63,14 +63,11 @@ public partial class GuestApply
             return;
         }
 
-        try
+        // 비회원 신청: ApplicantUserId = null, PENDING으로 신청 (결재라인 유무에 따라 PENDING/APPROVED 결정)
+        var result = await VisitService.CreateVisitAsync(Model, applicantUserId: null, statusCode: "PENDING");
+        if (!result.IsSuccess)
         {
-            // 비회원 신청: ApplicantUserId = null, PENDING으로 신청 (결재라인 유무에 따라 PENDING/APPROVED 결정)
-            await VisitService.CreateVisitAsync(Model, applicantUserId: null, statusCode: "PENDING");
-        }
-        catch (InvalidOperationException ex)
-        {
-            ErrorMessage = ex.Message;
+            ErrorMessage = result.Message;
             IsLoading = false;
             return;
         }

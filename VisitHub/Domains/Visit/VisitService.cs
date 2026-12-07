@@ -10,10 +10,12 @@ namespace VisitHub.Domains.Visit;
 public class VisitService : IVisitService
 {
     private readonly IUnitOfWork _db;
+    private readonly ILogger<VisitService> _logger;
 
-    public  VisitService(IUnitOfWork db)
+    public VisitService(IUnitOfWork db, ILogger<VisitService> logger)
     {
         _db = db;
+        _logger = logger;
     }
     
     /// <summary>
@@ -146,7 +148,7 @@ public class VisitService : IVisitService
         return result.Select(ToVisitRserveDto).ToList();
     }
     
-    public async Task<int> CreateVisitAsync(VisitApplyModel model, int? applicantUserId, string statusCode)
+    public async Task<ApiResponse<int>> CreateVisitAsync(VisitApplyModel model, int? applicantUserId, string statusCode)
     {
         try
         {
@@ -160,7 +162,8 @@ public class VisitService : IVisitService
             var finalStatus = statusCode == "DRAFT" ? "DRAFT" : (approvalLines.Any() ? "PENDING" : "APPROVED");
 
             // 입력값 검증·정리 (제출 시 방문 일시 검증, 연락처 형식 통일)
-            PrepareVisitInput(model, statusCode);
+            var prepared = PrepareVisitInput(model, statusCode);
+            if (!prepared.IsSuccess) return ApiResponse<int>.Fail(prepared);
 
             // 1. Visitor 생성
             var visitorEntities = new List<Visitor>();
@@ -271,19 +274,15 @@ public class VisitService : IVisitService
             await _db.SaveChangesAsync();
             await transaction.CommitAsync();
 
-            return visitReserve.VisitReserveId;
+            return ApiResponse<int>.Success(visitReserve.VisitReserveId);
         }
-        catch (DbUpdateException ex)
+        catch (Exception ex)
         {
-            throw new InvalidOperationException("방문 신청 처리 중 오류가 발생했습니다.", ex);
-        }
-        catch (Exception ex) when (ex is not InvalidOperationException)
-        {
-            throw new InvalidOperationException("방문 신청 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException<int>(_logger, ex, "방문 신청");
         }
     }
 
-    public async Task UpdateVisitAsync(int visitReserveId, VisitApplyModel model, string statusCode)
+    public async Task<ApiResponse> UpdateVisitAsync(int visitReserveId, VisitApplyModel model, string statusCode)
     {
         try
         {
@@ -292,9 +291,14 @@ public class VisitService : IVisitService
             var applicantUserId = vr?.ApplicantUserId ?? null;
 
             // 방문신청 기록이 없거나 DRAFT가 아닌 경우
-            if (vr is not { StatusCode: "DRAFT" })
+            if (vr is null)
             {
-                throw new InvalidOperationException("방문 신청 정보가 존재하지 않습니다.");
+                return ApiResponse.Fail(ErrorCodes.NotFound, "방문 신청 정보가 존재하지 않습니다.");
+            }
+
+            if (vr.StatusCode != "DRAFT")
+            {
+                return ApiResponse.Fail(ErrorCodes.InvalidState, "임시저장 상태의 신청만 수정할 수 있습니다.");
             }
             
             // 1. 결재라인 존재 여부에 따라 Status 결정
@@ -307,7 +311,8 @@ public class VisitService : IVisitService
             var finalStatus = statusCode == "DRAFT" ? "DRAFT" : (approvalLines.Any() ? "PENDING" : "APPROVED");
 
             // 입력값 검증·정리 (제출 시 방문 일시 검증, 연락처 형식 통일)
-            PrepareVisitInput(model, statusCode);
+            var prepared = PrepareVisitInput(model, statusCode);
+            if (!prepared.IsSuccess) return prepared;
 
             // 2. VisitReserve 업데이트
             vr.Purpose = model.Purpose;
@@ -415,15 +420,11 @@ public class VisitService : IVisitService
 
             // 8. 트랜잭션 일괄 처리
             await _db.SaveChangesAsync();
-            
+            return ApiResponse.Success();
         }
-        catch (DbUpdateException ex)
+        catch (Exception ex)
         {
-            throw new InvalidOperationException("방문 신청 정보 변경 중 오류가 발생했습니다.", ex);
-        }
-        catch (Exception ex) when (ex is not InvalidOperationException)
-        {
-            throw new InvalidOperationException("방문 신청 정보 변경 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException(_logger, ex, "방문 신청 정보 변경");
         }
     }
     
@@ -432,15 +433,18 @@ public class VisitService : IVisitService
     /// </summary>
     /// <param name="visitReserveId"></param>
     /// <returns></returns>
-    public async Task<bool> CancelVisitAsync(int visitReserveId)
+    public async Task<ApiResponse> CancelVisitAsync(int visitReserveId)
     {
         try
         {
             var visit = await _db.VisitReserve.Query()
                 .FirstOrDefaultAsync(v => v.VisitReserveId == visitReserveId);
 
-            if (visit == null || visit.StatusCode is not ("DRAFT" or "PENDING"))
-                return false;
+            if (visit == null)
+                return ApiResponse.Fail(ErrorCodes.NotFound, "취소할 수 없는 신청입니다.");
+
+            if (visit.StatusCode is not ("DRAFT" or "PENDING"))
+                return ApiResponse.Fail(ErrorCodes.InvalidState, "취소할 수 없는 신청입니다.");
 
             // 결재 대기 행(PENDING)은 그대로 둔다. 결재함은 신청 상태가 PENDING인 건만 조회하므로 영향 없음.
             visit.StatusCode = "CANCELLED";
@@ -448,15 +452,11 @@ public class VisitService : IVisitService
             _db.VisitReserve.Update(visit);
 
             await _db.SaveChangesAsync();
-            return true;
+            return ApiResponse.Success();
         }
-        catch (DbUpdateException ex)
+        catch (Exception ex)
         {
-            throw new InvalidOperationException("방문 신청 취소 중 오류가 발생했습니다.", ex);
-        }
-        catch (Exception ex) when (ex is not InvalidOperationException)
-        {
-            throw new InvalidOperationException("방문 신청 취소 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException(_logger, ex, "방문 신청 취소");
         }
     }
 
@@ -467,14 +467,17 @@ public class VisitService : IVisitService
     /// </summary>
     /// <param name="visitReserveId"></param>
     /// <returns></returns>
-    public async Task<bool> DeleteVisitAsync(int visitReserveId)
+    public async Task<ApiResponse> DeleteVisitAsync(int visitReserveId)
     {
         try
         {
             var visit = await _db.VisitReserve.FindAsync(visitReserveId);
 
-            if (visit == null || visit.StatusCode != "REJECTED")
-                return false;
+            if (visit == null)
+                return ApiResponse.Fail(ErrorCodes.NotFound, "방문 신청 정보가 존재하지 않습니다.");
+
+            if (visit.StatusCode != "REJECTED")
+                return ApiResponse.Fail(ErrorCodes.InvalidState, "반려된 신청만 삭제할 수 있습니다.");
 
             // 1. 결재 행 삭제
             var approvals = await _db.VisitApprovals.Query()
@@ -504,15 +507,11 @@ public class VisitService : IVisitService
             _db.VisitReserve.Delete(visit);
 
             await _db.SaveChangesAsync();
-            return true;
+            return ApiResponse.Success();
         }
-        catch (DbUpdateException ex)
+        catch (Exception ex)
         {
-            throw new InvalidOperationException("방문 신청 삭제 중 오류가 발생했습니다.", ex);
-        }
-        catch (Exception ex) when (ex is not InvalidOperationException)
-        {
-            throw new InvalidOperationException("방문 신청 삭제 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException(_logger, ex, "방문 신청 삭제");
         }
     }
     
@@ -543,7 +542,7 @@ public class VisitService : IVisitService
     /// <param name="approverUserId"></param>
     /// <param name="comment"></param>
     /// <returns></returns>
-    public async Task<bool> ApproveVisitAsync(int visitReserveId, int approverUserId, string? comment = null)
+    public async Task<ApiResponse> ApproveVisitAsync(int visitReserveId, int approverUserId, string? comment = null)
     {
         try
         {
@@ -552,7 +551,8 @@ public class VisitService : IVisitService
                 .FirstOrDefaultAsync(v => v.VisitReserveId == visitReserveId);
 
             // 결재 진행 중인 신청만 처리
-            if (visit is not { StatusCode: "PENDING" }) return false;
+            if (visit is null) return ApiResponse.Fail(ErrorCodes.NotFound, NotApprovableMessage);
+            if (visit.StatusCode != "PENDING") return ApiResponse.Fail(ErrorCodes.InvalidState, NotApprovableMessage);
 
             // 현재 단계의 결재 항목 (해당 신청 + 해당 결재자 + 미처리 건만)
             var approval = visit.VisitApprovals
@@ -560,7 +560,7 @@ public class VisitService : IVisitService
                                      && a.StepOrder == visit.CurrentApprovalStep
                                      && a.DecisionCode == "PENDING");
 
-            if (approval == null) return false;
+            if (approval == null) return ApiResponse.Fail(ErrorCodes.InvalidState, NotApprovableMessage);
 
             approval.DecisionCode = "APPROVED";
             approval.DecidedAt = DateTime.UtcNow;
@@ -592,15 +592,11 @@ public class VisitService : IVisitService
             _db.VisitReserve.Update(visit);
             await _db.SaveChangesAsync();
 
-            return true;
+            return ApiResponse.Success();
         }
-        catch (DbUpdateException ex)
+        catch (Exception ex)
         {
-            throw new InvalidOperationException("승인 처리 중 오류가 발생했습니다.", ex);
-        }
-        catch (Exception ex) when (ex is not InvalidOperationException)
-        {
-            throw new InvalidOperationException("승인 처리 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException(_logger, ex, "승인 처리");
         }
     }
     
@@ -611,7 +607,7 @@ public class VisitService : IVisitService
     /// <param name="approverUserId"></param>
     /// <param name="rejectReason"></param>
     /// <returns></returns>
-    public async Task<bool> RejectVisitAsync(int visitReserveId, int approverUserId, string rejectReason)
+    public async Task<ApiResponse> RejectVisitAsync(int visitReserveId, int approverUserId, string rejectReason)
     {
         try
         {
@@ -620,7 +616,8 @@ public class VisitService : IVisitService
                 .FirstOrDefaultAsync(v => v.VisitReserveId == visitReserveId);
 
             // 결재 진행 중인 신청만 처리
-            if (visit is not { StatusCode: "PENDING" }) return false;
+            if (visit is null) return ApiResponse.Fail(ErrorCodes.NotFound, NotApprovableMessage);
+            if (visit.StatusCode != "PENDING") return ApiResponse.Fail(ErrorCodes.InvalidState, NotApprovableMessage);
 
             // 현재 단계의 결재 항목 (해당 신청 + 해당 결재자 + 미처리 건만)
             var approval = visit.VisitApprovals
@@ -628,7 +625,7 @@ public class VisitService : IVisitService
                                      && a.StepOrder == visit.CurrentApprovalStep
                                      && a.DecisionCode == "PENDING");
 
-            if (approval == null) return false;
+            if (approval == null) return ApiResponse.Fail(ErrorCodes.InvalidState, NotApprovableMessage);
 
             approval.DecisionCode = "REJECTED";
             approval.DecidedAt = DateTime.UtcNow;
@@ -645,37 +642,45 @@ public class VisitService : IVisitService
             await EnqueueResultAsync(visit, VisitNotificationTemplate.Rejected);
 
             await _db.SaveChangesAsync();
-            return true;
+            return ApiResponse.Success();
         }
-        catch (DbUpdateException ex)
+        catch (Exception ex)
         {
-            throw new InvalidOperationException("반려 처리 중 오류가 발생했습니다.", ex);
-        }
-        catch (Exception ex) when (ex is not InvalidOperationException)
-        {
-            throw new InvalidOperationException("반려 처리 중 알 수 없는 오류가 발생했습니다.", ex);
+            return ServiceFailure.FromException(_logger, ex, "반려 처리");
         }
     }
 
     /// <summary>
     /// 신청 저장 전 입력값 검증·정리
-    /// - 제출(DRAFT 외): 방문 일시 검증, 연락처를 000-0000-0000 형식으로 통일 (잘못된 번호는 예외)
+    /// - 제출(DRAFT 외): 방문 일시 검증, 연락처를 000-0000-0000 형식으로 통일 (잘못된 번호는 입력값 오류)
     /// - 임시저장(DRAFT): 검증하지 않고, 형식을 맞출 수 있는 연락처만 정리
     /// </summary>
-    private static void PrepareVisitInput(VisitApplyModel model, string statusCode)
+    private static ApiResponse PrepareVisitInput(VisitApplyModel model, string statusCode)
     {
         var isDraft = statusCode == "DRAFT";
 
         if (!isDraft && VisitApplyModel.ValidateVisitPeriod(model.StartVisitDate, model.EndVisitDate) is { } error)
-            throw new InvalidOperationException(error.Message);
+            return ApiResponse.Fail(ErrorCodes.InvalidInput, error.Message);
 
         foreach (var visitor in model.Visitors)
         {
-            visitor.Mobile = isDraft
-                ? PhoneNumber.ForDisplay(visitor.Mobile)
-                : PhoneNumber.Normalize(visitor.Mobile) ?? string.Empty;
+            if (isDraft)
+            {
+                visitor.Mobile = PhoneNumber.ForDisplay(visitor.Mobile);
+                continue;
+            }
+
+            var mobile = PhoneNumber.TryNormalize(visitor.Mobile);
+            if (!mobile.IsSuccess) return mobile;
+
+            visitor.Mobile = mobile.Data ?? string.Empty;
         }
+
+        return ApiResponse.Success();
     }
+
+    /// <summary>결재할 수 없는 상태(없음, 결재 진행 중 아님, 현재 단계 결재자 아님) 공통 메시지</summary>
+    private const string NotApprovableMessage = "처리할 수 없는 결재입니다.";
 
     #region 알림 메일 큐 적재
     // 알림은 EmailOutbox에 QUEUED로만 추가하고, 호출한 메서드가 상태 변경과 함께 한 번에 저장한다.

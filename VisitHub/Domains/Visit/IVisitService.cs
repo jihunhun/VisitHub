@@ -20,23 +20,23 @@ public interface IVisitService
     Task<List<VisitReserveDto>> GetGuestVisitsAsync(string guestEmail);
 
     /// <summary>방문 신청 생성 (DRAFT 또는 PENDING/APPROVED)</summary>
-    Task<int> CreateVisitAsync(VisitApplyModel model, int? applicantUserId, string statusCode);
+    Task<ApiResponse<int>> CreateVisitAsync(VisitApplyModel model, int? applicantUserId, string statusCode);
 
     /// <summary>기존 방문 신청 수정 (DRAFT → DRAFT 또는 DRAFT → PENDING)</summary>
-    Task UpdateVisitAsync(int visitReserveId, VisitApplyModel model, string statusCode);
+    Task<ApiResponse> UpdateVisitAsync(int visitReserveId, VisitApplyModel model, string statusCode);
 
     /// <summary>방문신청 취소</summary>
-    Task<bool> CancelVisitAsync(int visitReserveId);
+    Task<ApiResponse> CancelVisitAsync(int visitReserveId);
 
     /// <summary>방문신청 삭제</summary>
-    Task<bool> DeleteVisitAsync(int visitReserveId);
+    Task<ApiResponse> DeleteVisitAsync(int visitReserveId);
 
     /// <summary>해당 유저의 방문신청 결재건 조회</summary>
     Task<List<VisitReserveDto>> GetPendingApprovalsAsync(int approverUserId);
 
     /// <summary>방문신청 승인</summary>
-    Task<bool> ApproveVisitAsync(int visitReserveId, int approverUserId, string? comment = null);
+    Task<ApiResponse> ApproveVisitAsync(int visitReserveId, int approverUserId, string? comment = null);
 
     /// <summary>방문신청 결재 반려</summary>
-    Task<bool> RejectVisitAsync(int visitReserveId, int approverUserId, string rejectReason);
+    Task<ApiResponse> RejectVisitAsync(int visitReserveId, int approverUserId, string rejectReason);
 }

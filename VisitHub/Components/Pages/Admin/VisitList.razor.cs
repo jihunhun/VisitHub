@@ -78,20 +78,20 @@ public partial class VisitList
 
         try
         {
-            var success = await VisitService.DeleteVisitAsync(DeleteTargetId);
-            if (success)
+            var result = await VisitService.DeleteVisitAsync(DeleteTargetId);
+            if (result.IsSuccess)
             {
                 await LoadDataAsync();
                 await _toast.ShowAsync("삭제되었습니다.", ToastType.Success);
             }
             else
             {
-                await _toast.ShowAsync("삭제에 실패했습니다.", ToastType.Error);
+                await _toast.ShowAsync(result.Message, ToastType.Error);
             }
         }
-        catch (InvalidOperationException ex)
+        catch (Exception)
         {
-            await _toast.ShowAsync(ex.Message, ToastType.Error);
+            await _toast.ShowAsync("처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.", ToastType.Error);
         }
     }
 }

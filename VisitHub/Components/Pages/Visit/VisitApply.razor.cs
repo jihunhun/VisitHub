@@ -106,16 +106,29 @@ public partial class VisitApply
 
         try
         {
+            ApiResponse result;
             if (Model.ReserveId.HasValue)
-                await VisitService.UpdateVisitAsync(Model.ReserveId.Value, Model, "DRAFT");
+            {
+                result = await VisitService.UpdateVisitAsync(Model.ReserveId.Value, Model, "DRAFT");
+            }
             else
-                Model.ReserveId = await VisitService.CreateVisitAsync(Model, userId, "DRAFT");
+            {
+                var created = await VisitService.CreateVisitAsync(Model, userId, "DRAFT");
+                if (created.IsSuccess) Model.ReserveId = created.Data;
+                result = created;
+            }
+
+            if (!result.IsSuccess)
+            {
+                await _toast.ShowAsync(result.Message, ToastType.Error);
+                return;
+            }
 
             await _toast.ShowAsync("임시저장 되었습니다.", ToastType.Info);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception)
         {
-            await _toast.ShowAsync(ex.Message, ToastType.Error);
+            await _toast.ShowAsync("임시저장 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.", ToastType.Error);
         }
         finally
         {
@@ -129,19 +142,16 @@ public partial class VisitApply
         IsLoading = true;
         var userId = await GetCurrentUserIdAsync();
 
-        try
+        // "PENDING" 요청: VisitService가 결재라인 유무에 따라 PENDING/APPROVED 결정
+        ApiResponse result = Model.ReserveId.HasValue
+            ? await VisitService.UpdateVisitAsync(Model.ReserveId.Value, Model, "PENDING")
+            : await VisitService.CreateVisitAsync(Model, userId, "PENDING");
+
+        if (!result.IsSuccess)
         {
-            if (Model.ReserveId.HasValue)
-                // "PENDING" 요청: VisitService가 결재라인 유무에 따라 PENDING/APPROVED 결정
-                await VisitService.UpdateVisitAsync(Model.ReserveId.Value, Model, "PENDING");
-            else
-                await VisitService.CreateVisitAsync(Model, userId, "PENDING");
-        }
-        catch (InvalidOperationException ex)
-        {
-            // 서버 검증 실패 (방문 일시, 연락처 형식 등)
+            // 서버 검증 실패 (방문 일시, 연락처 형식 등) 또는 저장 오류
             IsLoading = false;
-            await _toast.ShowAsync(ex.Message, ToastType.Error);
+            await _toast.ShowAsync(result.Message, ToastType.Error);
             return;
         }
 

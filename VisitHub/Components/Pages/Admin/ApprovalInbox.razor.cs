@@ -63,15 +63,15 @@ public partial class ApprovalInbox
     private async Task ConfirmApproveAsync(string? _)
     {
         ShowApproveDialog = false;
-        var success = await VisitService.ApproveVisitAsync(ApproveTargetId, CurrentUserId);
-        if (success)
+        var result = await VisitService.ApproveVisitAsync(ApproveTargetId, CurrentUserId);
+        if (result.IsSuccess)
         {
             await LoadDataAsync();
             await _toast.ShowAsync("승인 처리되었습니다.", ToastType.Success);
         }
         else
         {
-            await _toast.ShowAsync("처리에 실패했습니다.", ToastType.Error);
+            await _toast.ShowAsync(result.Message, ToastType.Error);
         }
     }
 
@@ -81,15 +81,15 @@ public partial class ApprovalInbox
         ShowRejectDialog = false;
         if (string.IsNullOrWhiteSpace(reason)) return;
 
-        var success = await VisitService.RejectVisitAsync(RejectTargetId, CurrentUserId, reason);
-        if (success)
+        var result = await VisitService.RejectVisitAsync(RejectTargetId, CurrentUserId, reason);
+        if (result.IsSuccess)
         {
             await LoadDataAsync();
             await _toast.ShowAsync("거절 처리되었습니다.", ToastType.Info);
         }
         else
         {
-            await _toast.ShowAsync("처리에 실패했습니다.", ToastType.Error);
+            await _toast.ShowAsync(result.Message, ToastType.Error);
         }
     }
 }
