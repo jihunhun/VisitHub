@@ -1,5 +1,6 @@
 using CryptoManager.Cryptography.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using VisitHub.Infrastructure.Data.Entities;
 using VisitHub.Infrastructure.Data.UnitOfWork;
 using VisitHub.Infrastructure.Helpers;
@@ -15,11 +16,16 @@ public class UserService : IUserService
     private readonly IHashProvider _hashProvider;
     private readonly ILogger<UserService> _logger;
 
+    /// <summary>기본 비밀번호 (appsettings Account:DefaultPassword)</summary>
+    private readonly string _defaultPassword;
+
     /// <summary>사용자 ID로 찾지 못했을 때 공통 메시지</summary>
     private const string UserNotFoundMessage = "사용자 정보를 찾을 수 없습니다.";
 
-    public UserService(IUnitOfWork db, IHashProvider hashProvider, ILogger<UserService> logger)
+    public UserService(IUnitOfWork db, IHashProvider hashProvider, ILogger<UserService> logger,
+        IOptions<AccountOptions> accountOptions)
     {
+        _defaultPassword = accountOptions.Value.DefaultPassword;
         _db = db;
         _hashProvider = hashProvider;
         _logger = logger;
@@ -291,7 +297,7 @@ public class UserService : IUserService
             var user = await _db.Users.FindAsync(userId);
             if (user is null) return ApiResponse.Fail(ErrorCodes.NotFound, UserNotFoundMessage);
 
-            user.PasswordHash = _hashProvider.ComputeHash("1234");
+            user.PasswordHash = _hashProvider.ComputeHash(_defaultPassword);
             user.PasswordChangeDate = DateTime.UtcNow;
 
             _db.Users.Update(user);
@@ -467,7 +473,7 @@ public class UserService : IUserService
                 .FirstOrDefaultAsync(g => g.GradeCode == model.GradeCode)
                 ?? await _db.Grades.Query().FirstOrDefaultAsync(g => g.GradeCode == "USER");
 
-            var password = string.IsNullOrWhiteSpace(model.Password) ? "1234" : model.Password;
+            var password = string.IsNullOrWhiteSpace(model.Password) ? _defaultPassword : model.Password;
 
             var newUser = new User
             {

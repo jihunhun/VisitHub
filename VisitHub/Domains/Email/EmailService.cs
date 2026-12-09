@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using CryptoManager.Cryptography.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Resend;
 using VisitHub.Infrastructure.Data.Entities;
 using VisitHub.Infrastructure.Data.UnitOfWork;
@@ -12,9 +13,6 @@ namespace VisitHub.Domains.Email;
 
 public class EmailService : IEmailService
 {
-    /// <summary>발신자 (인증코드 메일과 알림 메일 공통)</summary>
-    private const string FromAddress = "VisitHub <onboarding@visithub.dev>";
-
     /// <summary>알림 메일 최대 발송 시도 횟수 (도달 시 FAILED)</summary>
     private const int MaxRetryCount = 3;
 
@@ -24,9 +22,13 @@ public class EmailService : IEmailService
     private readonly IConfiguration _configuration;
     private readonly ILogger<EmailService> _logger;
 
+    /// <summary>발신자 (인증코드 메일과 알림 메일 공통, appsettings Email:FromAddress)</summary>
+    private readonly string _fromAddress;
+
     public EmailService(IResend resend, IUnitOfWork db, IHashProvider hashProvider, IConfiguration configuration,
-        ILogger<EmailService> logger)
+        ILogger<EmailService> logger, IOptions<EmailOptions> emailOptions)
     {
+        _fromAddress = emailOptions.Value.FromAddress;
         _resend = resend;
         _db = db;
         _hashProvider = hashProvider;
@@ -53,7 +55,7 @@ public class EmailService : IEmailService
     public async Task<ApiResponse> SendVerificationCodeAsync(string toEmail, string code)
     {
         var message = new EmailMessage();
-        message.From = FromAddress;
+        message.From = _fromAddress;
         message.To.Add(toEmail);
         message.Subject = "이메일 인증 코드";
         message.HtmlBody = $"<p>인증 코드: <strong>{code}</strong></p>";
@@ -128,7 +130,7 @@ public class EmailService : IEmailService
                               ?? throw new InvalidOperationException("메일 데이터를 읽을 수 없습니다.");
 
                 var message = new EmailMessage();
-                message.From = FromAddress;
+                message.From = _fromAddress;
                 message.To.Add(outbox.ToEmail);
                 message.Subject = outbox.Subject;
                 message.HtmlBody = VisitNotificationTemplate.RenderHtml(outbox.TemplateCode, payload, baseUrl);

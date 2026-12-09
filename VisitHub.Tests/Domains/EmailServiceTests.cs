@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Options;
 using VisitHub.Domains.Email;
 using VisitHub.Models;
 using VisitHub.Tests.TestSupport;
@@ -15,7 +16,8 @@ public class EmailServiceTests
 
     private EmailService CreateService()
         => new(ThrowingResend.Create(), TestDb.CreateUnitOfWork(_dbName), new FakeHashProvider(),
-            new ConfigurationBuilder().Build(), _logger);
+            new ConfigurationBuilder().Build(), _logger,
+            Options.Create(new EmailOptions { FromAddress = "VisitHub <test@example.com>" }));
 
     [Fact]
     public async Task SendCodeAsync_ResendThrows_Returns5001AndRecordsFailedOutbox()

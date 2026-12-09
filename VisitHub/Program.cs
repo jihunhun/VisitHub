@@ -19,6 +19,7 @@ using VisitHub.Domains.ApprovalLines;
 using VisitHub.Domains.Email;
 using VisitHub.Domains.Visit;
 using VisitHub.Endpoints;
+using VisitHub.Infrastructure.Helpers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,7 +44,10 @@ builder.Services.Configure<ResendClientOptions>( o =>
     o.ApiToken = builder.Configuration["Resend:ApiToken"]!;
 } );
 
-// 기존 도메인 서비스 
+// 앱 설정 (메일 발신자, 기본 비밀번호 - 값이 비어 있으면 시작 시 실패)
+builder.Services.AddAppOptions();
+
+// 기존 도메인 서비스
 builder.Services.AddTransient<IUnitOfWork, UnitOfWork>();
 builder.Services.AddTransient<IUserService, UserService>();
 builder.Services.AddTransient<IResend, ResendClient>();

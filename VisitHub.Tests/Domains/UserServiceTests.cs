@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Options;
 using VisitHub.Domains.Users;
 using VisitHub.Infrastructure.Data.Entities;
 using VisitHub.Infrastructure.Data.UnitOfWork;
@@ -16,7 +17,8 @@ public class UserServiceTests
     public UserServiceTests() => TestDb.SeedGrades(_dbName);
 
     private UserService CreateService(IUnitOfWork? uow = null)
-        => new(uow ?? TestDb.CreateUnitOfWork(_dbName), new FakeHashProvider(), _logger);
+        => new(uow ?? TestDb.CreateUnitOfWork(_dbName), new FakeHashProvider(), _logger,
+            Options.Create(new AccountOptions { DefaultPassword = "configured-pw" }));
 
     private int SeedUser(string loginId = "id", string password = "pw", string? email = null, bool isActive = true)
     {
@@ -145,6 +147,18 @@ public class UserServiceTests
         var r = await CreateService().ChangeEmailAsync(userId, "taken@test.com");
 
         Assert.Equal(ErrorCodes.DuplicateEmail, r.ErrorCode);
+    }
+
+    [Fact]
+    public async Task ResetPasswordAsync_UsesConfiguredDefaultPassword()
+    {
+        var userId = SeedUser(password: "old");
+
+        var r = await CreateService().ResetPasswordAsync(userId);
+
+        Assert.True(r.IsSuccess);
+        await using var db = TestDb.CreateContext(_dbName);
+        Assert.Equal("H:configured-pw", (await db.Users.FindAsync(userId))!.PasswordHash);
     }
 
     [Fact]
